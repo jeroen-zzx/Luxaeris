@@ -78,7 +78,12 @@ class Screens(private val context: Context) {
     }.getOrDefault(Shown.OTHER)
 
     /** Puts the light at rest on [where], and leaves the other screen alone. Not on the main thread. */
-    fun still(where: Where, look: Look, photo: Photo?): Boolean = runCatching {
+    fun still(where: Where, look: Look, scenes: Scenes): Boolean = when {
+        where != Where.BOTH || scenes.home == scenes.lock -> still(where, look, if (where == Where.LOCK) scenes.lock else scenes.home)
+        else -> still(Where.HOME, look, scenes.home) && still(Where.LOCK, look, scenes.lock)
+    }
+
+    private fun still(where: Where, look: Look, photo: Photo?): Boolean = runCatching {
         val (width, height) = size()
         val picture = Backdrop.of(context, photo).still(width, height, context.resources.displayMetrics.density, look)
         val number = put(picture, where)
@@ -106,13 +111,15 @@ class Screens(private val context: Context) {
 
 /** Choosing a screen, and putting the wallpaper there. */
 @Composable
-internal fun PutOnScreens(photo: Photo?) {
+internal fun PutOnScreens(photos: PhotoStore) {
     val context = LocalContext.current
     val look = LocalLooks.current.look
     val scope = rememberCoroutineScope()
     val screens = remember(context) { Screens(context) }
     var now by remember { mutableStateOf(screens.now()) }
-    var where by rememberSaveable { mutableStateOf(if (now == OnScreens(Shown.MOVING, Shown.MOVING)) Where.BOTH else Where.HOME) }
+    var where by rememberSaveable(photos.apart) {
+        mutableStateOf(if (photos.apart || now == OnScreens(Shown.MOVING, Shown.MOVING)) Where.BOTH else Where.HOME)
+    }
     var said by remember { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
     LifecycleResumeEffect(screens) {
@@ -130,7 +137,7 @@ internal fun PutOnScreens(photo: Photo?) {
             busy = false
         }
     }
-    val unasked = now.unasked(where)
+    val unasked = if (photos.apart) null else now.unasked(where)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { from ->
         if (from != null && unasked != null) put { it.other(unasked, from) }
     }
@@ -139,6 +146,7 @@ internal fun PutOnScreens(photo: Photo?) {
     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         Where.entries.forEach { Chip(stringResource(it.title), where == it) { where = it; said = null } }
     }
+    val scenes = photos.scenes
     PrimaryButton(stringResource(R.string.where_moving), {
         said = null
         context.open(
@@ -147,8 +155,8 @@ internal fun PutOnScreens(photo: Photo?) {
             Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER),
         )
     }, Modifier.fillMaxWidth())
-    Note(R.string.where_moving_about)
-    SecondaryButton(stringResource(R.string.where_still), { put { it.still(where, look, photo) } }, Modifier.fillMaxWidth())
+    Note(if (photos.apart) R.string.where_apart_about else R.string.where_moving_about)
+    SecondaryButton(stringResource(R.string.where_still), { put { it.still(where, look, scenes) } }, Modifier.fillMaxWidth())
     Note(R.string.where_still_about)
     if (busy) Text(stringResource(R.string.where_busy), Modifier.announced(), color = Fold.Quiet)
     said?.let { Text(stringResource(it), Modifier.announced()) }

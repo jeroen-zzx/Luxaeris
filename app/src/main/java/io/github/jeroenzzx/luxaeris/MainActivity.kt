@@ -152,14 +152,22 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
     }
     Panel(stringResource(R.string.step_wallpaper)) {
         Note(R.string.step_wallpaper_about)
-        OwnPhoto(photos)
-        PutOnScreens(photos.photo)
+        ToggleRow(stringResource(R.string.apart), photos.apart, stringResource(R.string.apart_about)) { photos.split(it) }
+        var lock by rememberSaveable { mutableStateOf(false) }
+        if (photos.apart) Row(Modifier.fillMaxWidth()) {
+            listOf(R.string.where_home to false, R.string.where_lock to true).forEach { (title, second) ->
+                Shape(stringResource(title), lock == second, Modifier.weight(1f)) { lock = second }
+            }
+        }
+        val shown = if (photos.apart && lock) photos.lock else photos.home
+        key(shown) { OwnPhoto(shown) }
+        PutOnScreens(photos)
         Hairline()
         Note(R.string.step_still_about)
         QuietButton(stringResource(R.string.step_still_save), {
             scope.launch {
                 saved = withContext(Dispatchers.Default) {
-                    if (context.saveStills(looks.look, photos.photo)) R.string.step_still_done else R.string.step_still_failed
+                    if (context.saveStills(looks.look, shown.photo)) R.string.step_still_done else R.string.step_still_failed
                 }
             }
         })
@@ -188,7 +196,7 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
 
 /** Choosing an own photo for under the light, and how it lies there. */
 @Composable
-private fun OwnPhoto(photos: PhotoStore) {
+private fun OwnPhoto(photos: PhotoOf) {
     val context = LocalContext.current
     val look = LocalLooks.current.look
     val scope = rememberCoroutineScope()
@@ -272,6 +280,7 @@ private fun OwnPhoto(photos: PhotoStore) {
         Percent(R.string.photo_across, photo.across, 0..20) { photos.change(photos.photo?.copy(across = it)) }
         Percent(R.string.photo_down, photo.down, 0..20) { photos.change(photos.photo?.copy(down = it)) }
     }
+    if (!photo.contours) ToggleRow(stringResource(R.string.photo_shine), photo.shine) { photos.change(photos.photo?.copy(shine = it)) }
     ToggleRow(stringResource(R.string.photo_line), photo.line) { photos.change(photos.photo?.copy(line = it)) }
     QuietButton(stringResource(R.string.photo_remove), {
         photos.change(null)

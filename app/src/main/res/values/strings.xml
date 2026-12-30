@@ -85,7 +85,7 @@
     <string name="where_lock">Lock screen</string>
     <string name="where_both">Both</string>
     <string name="where_moving">Set it moving</string>
-    <string name="where_moving_about">Android only lets its own window do this. Choose the same screen there once more. Some phones put a moving wallpaper on both screens anyway; below you see what came of it.</string>
+    <string name="where_moving_about">Android only lets its own window do this. Choose the same screen there once more. Phones of Samsung put a moving wallpaper on both screens anyway. If you want them to differ, switch on An image of its own for each screen above.</string>
     <string name="where_still">Set it still</string>
     <string name="where_still_about">Goes straight to the screen you chose, without another window. It does not move along with the light.</string>
     <string name="where_busy">One moment…</string>
@@ -104,4 +104,8 @@
     <string name="photo_spot_about">Tap whoever it is about in the example. The lines gather inside the oval.</string>
     <string name="photo_spot_size">Size of the spot</string>
     <string name="photo_around">Lines outside it</string>
+    <string name="apart">An image of its own for each screen</string>
+    <string name="apart_about">The home screen and the lock screen each get their own photo and settings, and both move.</string>
+    <string name="where_apart_about">Android only lets its own window do this. Choose both screens there: the wallpaper itself shows the right image on each of them.</string>
+    <string name="photo_shine">Light over the photo</string>
 </resources>

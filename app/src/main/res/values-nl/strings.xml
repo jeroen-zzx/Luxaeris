@@ -84,7 +84,7 @@
     <string name="where_lock">Vergrendelscherm</string>
     <string name="where_both">Allebei</string>
     <string name="where_moving">Bewegend instellen</string>
-    <string name="where_moving_about">Dit mag van Android alleen via een eigen venster. Kies daar nog een keer hetzelfde scherm. Sommige telefoons zetten een bewegende achtergrond toch op allebei; hieronder zie je wat het is geworden.</string>
+    <string name="where_moving_about">Dit mag van Android alleen via een eigen venster. Kies daar nog een keer hetzelfde scherm. Telefoons van Samsung zetten een bewegende achtergrond toch op allebei. Wil je verschil, zet dan hierboven Eigen beeld per scherm aan.</string>
     <string name="where_still">Stilstaand instellen</string>
     <string name="where_still_about">Gaat meteen naar het gekozen scherm, zonder extra venster. Hij beweegt niet mee met het licht.</string>
     <string name="where_busy">Een ogenblik…</string>
@@ -103,4 +103,8 @@
     <string name="photo_spot_about">Tik in het voorbeeld op wie het gaat. De lijnen komen dan vooral binnen het ovaal.</string>
     <string name="photo_spot_size">Grootte van de plek</string>
     <string name="photo_around">Lijnen daarbuiten</string>
+    <string name="apart">Eigen beeld per scherm</string>
+    <string name="apart_about">Startscherm en vergrendelscherm krijgen elk een eigen foto en instellingen, en bewegen allebei.</string>
+    <string name="where_apart_about">Dit mag van Android alleen via een eigen venster. Kies daar allebei de schermen: de achtergrond toont zelf op elk scherm het juiste beeld.</string>
+    <string name="photo_shine">Licht over de foto</string>
 </resources>

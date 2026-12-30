@@ -1,6 +1,8 @@
 package io.github.jeroenzzx.luxaeris
 
+import android.app.KeyguardManager
 import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -18,6 +20,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.service.wallpaper.WallpaperService
@@ -28,6 +33,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.core.content.ContextCompat
 import kotlin.concurrent.thread
 import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /** The black with the bronze line, as [Modifier.backdrop] draws it, but on any canvas, and with an own photo if there is one. */
@@ -68,11 +75,16 @@ class Backdrop(program: String = BACKDROP, private val photo: Photo? = null, pri
             )
             shader.setFloatUniform("uAround", if (photo.spot == null) 1f else photo.around)
         }
+        if (pictures.lines == null) shader.setFloatUniform("uShine", if (photo.shine) 1f else 0f)
         shader.setFloatUniform("uDark", photo.dark)
         shader.setFloatUniform("uDrawn", if (photo.line) 1f else 0f)
     }
 
-    fun draw(canvas: android.graphics.Canvas, width: Int, height: Int, density: Float, look: Look, sky: Sky, sun: Offset, glint: Offset) {
+    /** Draws it over the whole [canvas], or as a veil over what is already there when it is less than fully [solid]. */
+    fun draw(
+        canvas: android.graphics.Canvas, width: Int, height: Int, density: Float, look: Look, sky: Sky, sun: Offset, glint: Offset, solid: Float = 1f,
+    ) {
+        paint.alpha = (solid * 255).toInt()
         lay(width, height)
         shader.setFloatUniform("uOrigin", 0f, 0f)
         shader.setFloatUniform("uSize", width.toFloat(), height.toFloat())
@@ -158,6 +170,9 @@ class Spring(private val stiffness: Float, start: Offset) {
 /**
  * The bronze line as a wallpaper. Its light is the one from the apps: the sun, and how the phone is held. It only listens
  * and draws while the wallpaper is in sight, and draws nothing while the phone lies still.
+ *
+ * Some phones, those of Samsung among them, only put a moving wallpaper on the home and the lock screen together. So it finds
+ * out by itself which of the two is in sight and draws what belongs there.
  */
 class LightWallpaper : WallpaperService() {
     override fun onCreateEngine(): Engine = Bronze()
@@ -168,9 +183,17 @@ class LightWallpaper : WallpaperService() {
         private val power = getSystemService(PowerManager::class.java)
         private val prefs = getSharedPreferences("look", Context.MODE_PRIVATE)
         private var look = Look.from(prefs.getString("look", null))
-        private val photos = PhotoStore.prefsOf(this@LightWallpaper)
-        private var photo: Photo? = null
-        private var backdrop = Backdrop()
+        private val photos = listOf(PhotoStore.prefsOf(this@LightWallpaper), PhotoStore.lockPrefsOf(this@LightWallpaper))
+        private var scenes = Scenes(null, null)
+        private var home = Backdrop()
+        private var lock = home
+        private val guard = getSystemService(KeyguardManager::class.java)
+        private val wallpapers = WallpaperManager.getInstance(this@LightWallpaper)
+        private val clock = Handler(Looper.getMainLooper())
+
+        /** Whether the lock screen is in sight, and how far its picture has come forward, from 0 to 1. */
+        private var locked = false
+        private var veil = 0f
         private var sky = Sky.now()
         private var looked = 0L
         private var eye = Eye()
@@ -187,24 +210,39 @@ class LightWallpaper : WallpaperService() {
 
         private val saving = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (seen) listen()
+                when (intent.action) {
+                    // The next thing in sight is the lock screen, so that is what already has to be there.
+                    Intent.ACTION_SCREEN_OFF -> turn(onLock = isFor(WallpaperManager.FLAG_LOCK), atOnce = true)
+                    Intent.ACTION_SCREEN_ON -> {
+                        turn(onLock = lockInSight(), atOnce = true)
+                        watch()
+                    }
+                    Intent.ACTION_USER_PRESENT -> turn(onLock = lockInSight(), atOnce = false)
+                    else -> if (seen) listen()
+                }
             }
         }
 
         override fun onCreate(holder: SurfaceHolder) {
             super.onCreate(holder)
             prefs.registerOnSharedPreferenceChangeListener(this)
-            photos.registerOnSharedPreferenceChangeListener(this)
+            photos.forEach { it.registerOnSharedPreferenceChangeListener(this) }
             develop()
             ContextCompat.registerReceiver(
-                this@LightWallpaper, saving, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+                this@LightWallpaper, saving,
+                IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED).apply {
+                    addAction(Intent.ACTION_SCREEN_OFF)
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_USER_PRESENT)
+                },
+                ContextCompat.RECEIVER_NOT_EXPORTED,
             )
         }
 
         override fun onDestroy() {
             quiet()
             prefs.unregisterOnSharedPreferenceChangeListener(this)
-            photos.unregisterOnSharedPreferenceChangeListener(this)
+            photos.forEach { it.unregisterOnSharedPreferenceChangeListener(this) }
             unregisterReceiver(saving)
             super.onDestroy()
         }
@@ -215,8 +253,10 @@ class LightWallpaper : WallpaperService() {
                 // Whoever picks up the phone again may hold it in another way.
                 eye = Eye()
                 develop()
+                turn(onLock = lockInSight(), atOnce = true)
                 listen()
                 draw()
+                watch()
             } else {
                 quiet()
             }
@@ -238,7 +278,51 @@ class LightWallpaper : WallpaperService() {
         private fun quiet() {
             sensors.unregisterListener(this)
             Choreographer.getInstance().removeFrameCallback(this)
+            clock.removeCallbacksAndMessages(null)
             waiting = false
+            veil = if (locked) 1f else 0f
+        }
+
+        /** Whether the system has this wallpaper on the screen of [flag]. */
+        private fun isFor(flag: Int): Boolean {
+            if (isPreview) return flag == WallpaperManager.FLAG_SYSTEM
+            if (wallpaperFlags and flag != 0) return true
+            // A lock screen without a wallpaper of its own shows the one of the home screen.
+            return flag == WallpaperManager.FLAG_LOCK && runCatching { wallpapers.getWallpaperId(flag) < 0 }.getOrDefault(false)
+        }
+
+        private fun lockInSight() = onLock(isFor(WallpaperManager.FLAG_SYSTEM), isFor(WallpaperManager.FLAG_LOCK), guard.isKeyguardLocked)
+
+        /** Goes to the picture of the lock screen or back to that of the home screen, [atOnce] or softly. */
+        private fun turn(onLock: Boolean, atOnce: Boolean) {
+            val new = onLock != locked
+            locked = onLock
+            if (atOnce || !seen || !lively()) {
+                val goal = if (locked) 1f else 0f
+                if (veil == goal && !new) return
+                veil = goal
+                draw()
+            } else if (new) {
+                move()
+            }
+        }
+
+        /** Android does not tell an app when the lock goes, so while the lock screen is in sight this looks for itself. */
+        private fun watch() {
+            clock.removeCallbacksAndMessages(null)
+            if (!seen || !locked || home === lock) return
+            clock.postDelayed({
+                turn(onLock = lockInSight(), atOnce = false)
+                watch()
+            }, OFTEN)
+        }
+
+        private fun lively() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+
+        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
+            // This comes a little earlier than anything else, on phones that send it.
+            if (action == GOING_AWAY && isFor(WallpaperManager.FLAG_SYSTEM)) turn(onLock = false, atOnce = false)
+            return super.onCommand(action, x, y, z, extras, resultRequested)
         }
 
         private fun listen() {
@@ -246,8 +330,7 @@ class LightWallpaper : WallpaperService() {
             sky = Sky.now()
             looked = System.currentTimeMillis()
             val sensor = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-            val moving = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-            if (sensor != null && moving && (look.inPowerSave || !power.isPowerSaveMode)) {
+            if (sensor != null && lively() && (look.inPowerSave || !power.isPowerSaveMode)) {
                 sensors.registerListener(this, sensor, THIRTY_TIMES_A_SECOND)
             } else {
                 aim = AT_REST
@@ -294,22 +377,28 @@ class LightWallpaper : WallpaperService() {
             before = now
             val a = sun.step(aim, passed.coerceAtMost(0.1f))
             val b = glint.step(mirrored, passed.coerceAtMost(0.1f))
+            val goal = if (locked) 1f else 0f
+            val step = passed.coerceAtMost(0.05f) / SOFTLY
+            veil = if (veil < goal) min(goal, veil + step) else max(goal, veil - step)
             draw()
-            waiting = a || b
+            waiting = a || b || veil != goal
             if (waiting) Choreographer.getInstance().postFrameCallback(this)
         }
 
-        /** Puts the own photo under the light. Reading it takes a moment, so until then the old one stays. */
+        /** Puts the own photos under the light. Reading them takes a moment, so until then the old ones stay. */
         private fun develop() {
-            val next = PhotoStore.read(photos)
-            if (next == photo) return
-            photo = next
+            val next = PhotoStore.scenes(this@LightWallpaper)
+            if (next == scenes) return
+            scenes = next
             thread {
-                val made = Backdrop.of(this@LightWallpaper, next)
+                val forHome = Backdrop.of(this@LightWallpaper, next.home)
+                val forLock = if (next.lock == next.home) forHome else Backdrop.of(this@LightWallpaper, next.lock)
                 ContextCompat.getMainExecutor(this@LightWallpaper).execute {
-                    if (photo != next) return@execute
-                    backdrop = made
+                    if (scenes != next) return@execute
+                    home = forHome
+                    lock = forLock
                     draw()
+                    watch()
                 }
             }
         }
@@ -320,14 +409,15 @@ class LightWallpaper : WallpaperService() {
             val density = (displayContext ?: this@LightWallpaper).resources.displayMetrics.density
             val canvas = surface.lockHardwareCanvas() ?: return
             try {
-                backdrop.draw(canvas, width, height, density, look, sky, sun.place, glint.place)
+                if (veil < 1f || home === lock) home.draw(canvas, width, height, density, look, sky, sun.place, glint.place)
+                if (veil > 0f && home !== lock) lock.draw(canvas, width, height, density, look, sky, sun.place, glint.place, veil)
             } finally {
                 surface.unlockCanvasAndPost(canvas)
             }
         }
 
         override fun onSharedPreferenceChanged(changed: SharedPreferences, key: String?) {
-            if (changed === photos) {
+            if (changed !== prefs) {
                 // While someone moves the sliders in the app, the wallpaper is out of sight and waits.
                 if (seen) develop()
                 return
@@ -347,6 +437,13 @@ class LightWallpaper : WallpaperService() {
 
     private companion object {
         const val FRAME = 1 / 60f
+
+        /** Seconds from the one picture to the other. */
+        const val SOFTLY = 0.22f
+
+        /** Milliseconds between two looks at the lock. */
+        const val OFTEN = 80L
+        const val GOING_AWAY = "android.wallpaper.keyguardgoingaway"
     }
 }
 

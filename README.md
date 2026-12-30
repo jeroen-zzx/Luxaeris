@@ -12,6 +12,8 @@
 - **A wallpaper that catches the light**, if you like: a bronze line that shines along with the sun and with how you hold the
   phone. For the home screen, the lock screen or both, and the app shows what each of them has. Android only lets its own
   window set a moving one; a still one goes straight to the screen you choose. You can also keep your own.
+- **An image of its own for each screen**, also on phones that only put a moving wallpaper on both: the wallpaper itself sees
+  whether the phone is locked and shows what belongs there.
 - **Colour codes** for the quick panel and the keyboard.
 - **Nothing to allow**, no account, no internet. Its one permission, to set a wallpaper, Android gives without asking. The place of the sun follows from your time zone.
 

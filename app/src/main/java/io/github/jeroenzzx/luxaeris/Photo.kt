@@ -20,11 +20,12 @@ import kotlin.math.roundToInt
  * An own photo under the light: the [file] it is in, how much darker it gets, and which part shows. With [contours] its own
  * shapes are the bronze, with more or less [detail]; the [line] of the look can lie over either. How [sharp] the photo itself
  * stays under the contours has nothing to do with how many there are. With a [spot] they gather there, and only as much of
- * them as [around] says is left outside it.
+ * them as [around] says is left outside it. Without [shine] and line a photo is just that photo.
  */
 data class Photo(
     val file: String, val dark: Float = 0.3f, val across: Float = 0.5f, val down: Float = 0.5f, val line: Boolean = true,
     val contours: Boolean = false, val detail: Int = 3, val sharp: Float = 0.5f, val spot: Spot? = null, val around: Float = 0f,
+    val shine: Boolean = true,
 ) {
     /** Each style starts with what suits it: a photo shows itself, contours come out best on something dark. */
     fun styled(contours: Boolean) = copy(contours = contours, line = !contours, dark = if (contours) 0.8f else 0.3f)
@@ -67,24 +68,31 @@ fun keptSize(width: Int, height: Int): Pair<Int, Int> {
 
 private const val SHORT = 2520f
 
-/** Keeps the own photo. It is a copy inside the app, so the one in the Gallery may go. */
-class PhotoStore(private val context: Context) {
-    private val prefs = prefsOf(context)
+/** What is under the light on the home screen and on the lock screen. */
+data class Scenes(val home: Photo?, val lock: Photo?)
 
-    var photo by mutableStateOf(read(prefs))
+/** Whether a wallpaper shows the lock screen. The system says for which screens it is, and if that is both, the lock decides. */
+fun onLock(forHome: Boolean, forLock: Boolean, locked: Boolean) = forLock && (locked || !forHome)
+
+/**
+ * Keeps the own photos: one for the home screen and, only when they are [apart], another one for the lock screen. They are
+ * copies inside the app, so the ones in the Gallery may go.
+ */
+class PhotoStore(private val context: Context) {
+    val home = PhotoOf(this, prefsOf(context))
+    val lock = PhotoOf(this, lockPrefsOf(context))
+
+    var apart by mutableStateOf(lockPrefsOf(context).getBoolean(APART, false))
         private set
 
-    fun change(next: Photo?) {
-        photo = next
-        prefs.edit().clear().apply {
-            if (next != null) {
-                putString(FILE, next.file).putFloat("dark", next.dark).putFloat("across", next.across)
-                    .putFloat("down", next.down).putBoolean("line", next.line)
-                    .putBoolean("contours", next.contours).putInt("detail", next.detail)
-                    .putFloat("sharp", next.sharp).putFloat("around", next.around)
-                next.spot?.let { putFloat("spot", it.size).putFloat("spotAcross", it.across).putFloat("spotDown", it.down) }
-            }
-        }.apply()
+    val scenes get() = Scenes(home.photo, if (apart) lock.photo else home.photo)
+
+    /** The first time the lock screen starts with what it already showed. After that it finds its own back. */
+    fun split(on: Boolean) {
+        val prefs = lockPrefsOf(context)
+        if (on && !prefs.contains(APART)) lock.change(home.photo)
+        prefs.edit().putBoolean(APART, on).apply()
+        apart = on
     }
 
     /** Copies the photo at [from] into the app. Not on the main thread. Gives the name of the file, or null if it can't be read. */
@@ -118,15 +126,35 @@ class PhotoStore(private val context: Context) {
 
     /** Removes the copies that are no longer in use. */
     fun tidy() {
-        val used = photo?.file
-        folder(context).listFiles().orEmpty().filter { used == null || !it.name.startsWith(used) }.forEach { it.delete() }
+        val used = listOfNotNull(home.photo?.file, lock.photo?.file)
+        folder(context).listFiles().orEmpty().filter { file -> used.none(file.name::startsWith) }.forEach { it.delete() }
     }
 
     companion object {
         private const val FILE = "file"
-        private var last: Pair<String, WeakReference<Pictures>>? = null
+        private const val APART = "apart"
+        private val KEYS = listOf(
+            FILE, "dark", "across", "down", "line", "contours", "detail", "sharp", "around", "shine", "spot", "spotAcross", "spotDown",
+        )
+        private val known = HashMap<String, WeakReference<Pictures>>()
 
         fun prefsOf(context: Context): SharedPreferences = context.getSharedPreferences("photo", Context.MODE_PRIVATE)
+        fun lockPrefsOf(context: Context): SharedPreferences = context.getSharedPreferences("photo-lock", Context.MODE_PRIVATE)
+
+        fun scenes(context: Context): Scenes {
+            val home = read(prefsOf(context))
+            val lock = lockPrefsOf(context)
+            return Scenes(home, if (lock.getBoolean(APART, false)) read(lock) else home)
+        }
+
+        fun write(prefs: SharedPreferences, next: Photo?) = prefs.edit().apply {
+            KEYS.forEach(::remove)
+            if (next == null) return@apply
+            putString(FILE, next.file).putFloat("dark", next.dark).putFloat("across", next.across).putFloat("down", next.down)
+                .putBoolean("line", next.line).putBoolean("contours", next.contours).putInt("detail", next.detail)
+                .putFloat("sharp", next.sharp).putFloat("around", next.around).putBoolean("shine", next.shine)
+            next.spot?.let { putFloat("spot", it.size).putFloat("spotAcross", it.across).putFloat("spotDown", it.down) }
+        }.apply()
 
         private fun folder(context: Context) = File(context.filesDir, "photo").apply { mkdirs() }
 
@@ -136,7 +164,7 @@ class PhotoStore(private val context: Context) {
                 file, prefs.getFloat("dark", 0.3f), prefs.getFloat("across", 0.5f), prefs.getFloat("down", 0.5f), prefs.getBoolean("line", true),
                 prefs.getBoolean("contours", false), prefs.getInt("detail", 3), prefs.getFloat("sharp", 0.5f),
                 if (prefs.contains("spot")) Spot(prefs.getFloat("spotAcross", 0.5f), prefs.getFloat("spotDown", 0.5f), prefs.getFloat("spot", 0.5f)) else null,
-                prefs.getFloat("around", 0f),
+                prefs.getFloat("around", 0f), prefs.getBoolean("shine", true),
             )
         }
 
@@ -146,11 +174,14 @@ class PhotoStore(private val context: Context) {
             val name = if (photo.contours) "${photo.file}-${photo.detail}" else photo.file
             // The photo itself is large, so it only comes along if something of it shows.
             val fine = photo.contours && photo.sharp > 0f
-            last?.let { (known, pictures) -> if (known == name) pictures.get()?.let { if (!fine || it.fine != null) return it } }
+            known[name]?.get()?.let { if (!fine || it.fine != null) return it }
             return runCatching {
                 val folder = folder(context)
                 if (photo.contours) contours(folder, photo, name, fine) else Pictures(read(File(folder, photo.file)), null)
-            }.getOrNull()?.also { last = name to WeakReference(it) }
+            }.getOrNull()?.also {
+                known.values.removeAll { old -> old.get() == null }
+                known[name] = WeakReference(it)
+            }
         }
 
         private fun read(file: File) = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file))
@@ -182,6 +213,21 @@ class PhotoStore(private val context: Context) {
     }
 }
 
+/** The own photo of one screen. */
+class PhotoOf(private val store: PhotoStore, private val prefs: SharedPreferences) {
+    var photo by mutableStateOf(PhotoStore.read(prefs))
+        private set
+
+    fun change(next: Photo?) {
+        photo = next
+        PhotoStore.write(prefs, next)
+    }
+
+    fun bring(from: Uri) = store.bring(from)
+    fun spot(file: String) = store.spot(file)
+    fun tidy() = store.tidy()
+}
+
 /** What a [Backdrop] needs of a photo: the [photo] to draw and, if they are to be drawn, the [lines] in it and the [fine] photo from before. */
 class Pictures(val photo: Bitmap, val lines: Bitmap?, val fine: Bitmap? = null)
 
@@ -208,14 +254,15 @@ private const val LINE_ON_TOP = """  float t2 = bronzeLine(p, 0.0) * uDrawn;
  */
 const val OVER_PHOTO = """
 uniform shader uPhoto;
+uniform float uShine;
 uniform float uDark;
 uniform float uDrawn;
 half4 main(float2 p) {
   float3 c = float3(uPhoto.eval(p).rgb) * (1.0 - uDark);
   float2 at = p / uWindow;
-  float e = studio((at.y - 0.40) * 1.10 + (at.x - 0.5) * 0.55 + swing(1.0)) * uGain.y;
+  float e = studio((at.y - 0.40) * 1.10 + (at.x - 0.5) * 0.55 + swing(1.0)) * uGain.y * uShine;
   // Light on light, so that a bright sky does not run into plain white.
-  float3 shine = e * uLamp * float3(1.0, 0.93, 0.86) * (c * 0.35 + c * c * 0.75 + 0.032);
+  float3 shine = e * uLamp * float3(1.0, 0.93, 0.86) * (c * 0.35 + c * c * 0.75 + 0.032) * uShine;
   c = 1.0 - (1.0 - c) * exp(-shine);
 $LINE_ON_TOP"""
 

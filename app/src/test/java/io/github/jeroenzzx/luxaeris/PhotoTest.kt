@@ -57,4 +57,13 @@ class PhotoTest {
         assertEquals(null, both.unasked(Where.BOTH))
         assertEquals(null, OnScreens(Shown.MOVING, Shown.STILL).unasked(Where.HOME))
     }
+
+    @Test
+    fun `the lock only decides when the wallpaper is on both screens`() {
+        for (locked in listOf(true, false)) {
+            assertEquals(locked, onLock(forHome = true, forLock = true, locked))
+            assertEquals(true, onLock(forHome = false, forLock = true, locked))
+            assertEquals(false, onLock(forHome = true, forLock = false, locked))
+        }
+    }
 }
