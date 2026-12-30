@@ -66,4 +66,14 @@
     <string name="step_other">Other ways</string>
     <string name="codes_show">Show the colour codes</string>
     <string name="codes_hide">Hide the colour codes</string>
+    <string name="photo_choose">Put your own photo under it</string>
+    <string name="photo_other">Choose another photo</string>
+    <string name="photo_failed">This photo could not be read. Try another one.</string>
+    <string name="photo_cover">Example on the cover screen</string>
+    <string name="photo_inside">Example on the large screen</string>
+    <string name="photo_dark">Darker</string>
+    <string name="photo_across">Move left and right</string>
+    <string name="photo_down">Move up and down</string>
+    <string name="photo_line">Bronze line over the photo</string>
+    <string name="photo_remove">Without a photo</string>
 </resources>

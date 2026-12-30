@@ -7,10 +7,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Picture
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -23,15 +26,32 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import androidx.compose.ui.geometry.Offset
 import androidx.core.content.ContextCompat
+import kotlin.concurrent.thread
 import kotlin.math.exp
 import kotlin.math.sqrt
 
-/** The black with the bronze line, as [Modifier.backdrop] draws it, but on any canvas. */
-class Backdrop(program: String = BACKDROP) {
+/** The black with the bronze line, as [Modifier.backdrop] draws it, but on any canvas, and with an own photo if there is one. */
+class Backdrop(program: String = BACKDROP, private val photo: Photo? = null, private val picture: Bitmap? = null) {
     private val shader = RuntimeShader(LIB + program)
     private val paint = Paint().apply { shader = this@Backdrop.shader }
 
+    /** The photo as a layer for the program, laid out again when the screen gets another size. */
+    private val under = picture?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+    private var laid = 0 to 0
+
+    private fun lay(width: Int, height: Int) {
+        if (photo == null || picture == null || under == null || laid == width to height) return
+        laid = width to height
+        val fit = photo.on(width, height, picture.width, picture.height)
+        under.setLocalMatrix(Matrix().apply { setScale(fit.zoom, fit.zoom); postTranslate(fit.left, fit.top) })
+        under.filterMode = BitmapShader.FILTER_MODE_LINEAR
+        shader.setInputShader("uPhoto", under)
+        shader.setFloatUniform("uDark", photo.dark)
+        shader.setFloatUniform("uDrawn", if (photo.line) 1f else 0f)
+    }
+
     fun draw(canvas: android.graphics.Canvas, width: Int, height: Int, density: Float, look: Look, sky: Sky, sun: Offset, glint: Offset) {
+        lay(width, height)
         shader.setFloatUniform("uOrigin", 0f, 0f)
         shader.setFloatUniform("uSize", width.toFloat(), height.toFloat())
         shader.setFloatUniform("uWindow", width.toFloat(), height.toFloat())
@@ -49,12 +69,25 @@ class Backdrop(program: String = BACKDROP) {
 
     /** One picture of it at rest, for a screen on which nothing may move. */
     fun still(width: Int, height: Int, density: Float, look: Look): Bitmap {
+        val drawn = quick(width, height, density, look)
+        return drawn.copy(Bitmap.Config.ARGB_8888, false).also { drawn.recycle() }
+    }
+
+    /** The same, but it stays on the graphics chip: only to show. */
+    fun quick(width: Int, height: Int, density: Float, look: Look): Bitmap {
         val picture = Picture()
         draw(picture.beginRecording(width, height), width, height, density, look, Sky.NOON, AT_REST, AT_REST * SUN_SHARE)
         picture.endRecording()
         // These programs only run on the graphics chip.
-        val drawn = Bitmap.createBitmap(picture, width, height, Bitmap.Config.HARDWARE)
-        return drawn.copy(Bitmap.Config.ARGB_8888, false).also { drawn.recycle() }
+        return Bitmap.createBitmap(picture, width, height, Bitmap.Config.HARDWARE)
+    }
+
+    companion object {
+        /** With the photo, or the black when there is none or it can't be read. Not on the main thread. */
+        fun of(context: Context, photo: Photo?): Backdrop {
+            val picture = photo?.let { PhotoStore.load(context, it.file) } ?: return Backdrop()
+            return Backdrop(OVER_PHOTO, photo, picture)
+        }
     }
 }
 
@@ -113,7 +146,9 @@ class LightWallpaper : WallpaperService() {
         private val power = getSystemService(PowerManager::class.java)
         private val prefs = getSharedPreferences("look", Context.MODE_PRIVATE)
         private var look = Look.from(prefs.getString("look", null))
-        private val backdrop = Backdrop()
+        private val photos = PhotoStore.prefsOf(this@LightWallpaper)
+        private var photo: Photo? = null
+        private var backdrop = Backdrop()
         private var sky = Sky.now()
         private var looked = 0L
         private var eye = Eye()
@@ -137,6 +172,8 @@ class LightWallpaper : WallpaperService() {
         override fun onCreate(holder: SurfaceHolder) {
             super.onCreate(holder)
             prefs.registerOnSharedPreferenceChangeListener(this)
+            photos.registerOnSharedPreferenceChangeListener(this)
+            develop()
             ContextCompat.registerReceiver(
                 this@LightWallpaper, saving, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
             )
@@ -145,6 +182,7 @@ class LightWallpaper : WallpaperService() {
         override fun onDestroy() {
             quiet()
             prefs.unregisterOnSharedPreferenceChangeListener(this)
+            photos.unregisterOnSharedPreferenceChangeListener(this)
             unregisterReceiver(saving)
             super.onDestroy()
         }
@@ -238,6 +276,21 @@ class LightWallpaper : WallpaperService() {
             if (waiting) Choreographer.getInstance().postFrameCallback(this)
         }
 
+        /** Puts the own photo under the light. Reading it takes a moment, so until then the old one stays. */
+        private fun develop() {
+            val next = PhotoStore.read(photos)
+            if (next == photo) return
+            photo = next
+            thread {
+                val made = Backdrop.of(this@LightWallpaper, next)
+                ContextCompat.getMainExecutor(this@LightWallpaper).execute {
+                    if (photo != next) return@execute
+                    backdrop = made
+                    draw()
+                }
+            }
+        }
+
         private fun draw() {
             val surface = surfaceHolder.surface
             if (width == 0 || !surface.isValid) return
@@ -250,7 +303,8 @@ class LightWallpaper : WallpaperService() {
             }
         }
 
-        override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
+        override fun onSharedPreferenceChanged(changed: SharedPreferences, key: String?) {
+            if (changed === photos) return develop()
             val old = look
             look = Look.from(prefs.getString("look", null))
             if (look.warmth != old.warmth) notifyColorsChanged()

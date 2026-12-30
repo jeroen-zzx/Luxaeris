@@ -65,4 +65,14 @@
     <string name="step_other">Andere manieren</string>
     <string name="codes_show">Kleurcodes tonen</string>
     <string name="codes_hide">Kleurcodes verbergen</string>
+    <string name="photo_choose">Eigen foto eronder leggen</string>
+    <string name="photo_other">Andere foto kiezen</string>
+    <string name="photo_failed">Deze foto kon niet worden gelezen. Probeer een andere.</string>
+    <string name="photo_cover">Voorbeeld op het coverscherm</string>
+    <string name="photo_inside">Voorbeeld op het grote scherm</string>
+    <string name="photo_dark">Donkerder</string>
+    <string name="photo_across">Schuiven links en rechts</string>
+    <string name="photo_down">Schuiven omhoog en omlaag</string>
+    <string name="photo_line">Bronzen lijn over de foto</string>
+    <string name="photo_remove">Zonder foto</string>
 </resources>

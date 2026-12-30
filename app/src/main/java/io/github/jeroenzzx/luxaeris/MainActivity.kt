@@ -14,9 +14,12 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -38,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -47,7 +52,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -59,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,6 +106,7 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
     val context = LocalContext.current
     val looks = LocalLooks.current
     val scope = rememberCoroutineScope()
+    val photos = remember(context) { PhotoStore(context.applicationContext) }
     var saved by remember { mutableStateOf<Int?>(null) }
     var failed by remember { mutableStateOf(false) }
     var codes by rememberSaveable { mutableStateOf(false) }
@@ -135,6 +145,7 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
     }
     Panel(stringResource(R.string.step_wallpaper)) {
         Note(R.string.step_wallpaper_about)
+        OwnPhoto(photos)
         SecondaryButton(stringResource(R.string.step_wallpaper_set), {
             context.open(
                 Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
@@ -147,7 +158,7 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
         SecondaryButton(stringResource(R.string.step_still_save), {
             scope.launch {
                 saved = withContext(Dispatchers.Default) {
-                    if (context.saveStills(looks.look)) R.string.step_still_done else R.string.step_still_failed
+                    if (context.saveStills(looks.look, photos.photo)) R.string.step_still_done else R.string.step_still_failed
                 }
             }
         }, Modifier.fillMaxWidth())
@@ -172,6 +183,67 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
             Swatch(R.string.colour_letters, Fold.Sand)
         }
     }
+}
+
+/** Choosing an own photo for under the light, and how it lies there. */
+@Composable
+private fun OwnPhoto(photos: PhotoStore) {
+    val context = LocalContext.current
+    val look = LocalLooks.current.look
+    val scope = rememberCoroutineScope()
+    var failed by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { from ->
+        if (from != null) scope.launch {
+            val file = withContext(Dispatchers.IO) { photos.bring(from) }
+            failed = file == null
+            if (file != null) {
+                photos.change(photos.photo?.copy(file = file, across = 0.5f, down = 0.5f) ?: Photo(file))
+                withContext(Dispatchers.IO) { photos.tidy() }
+            }
+        }
+    }
+    val photo = photos.photo
+    SecondaryButton(stringResource(if (photo == null) R.string.photo_choose else R.string.photo_other), {
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }, Modifier.fillMaxWidth())
+    if (failed) Text(stringResource(R.string.photo_failed), Modifier.announced(), color = Fold.Quiet)
+    if (photo == null) return
+
+    val shown by produceState(emptyList<ImageBitmap>(), photo, look) {
+        value = withContext(Dispatchers.Default) {
+            val backdrop = Backdrop.of(context, photo)
+            listOf(COVER, INSIDE).map { (width, height, density) ->
+                backdrop.quick(width / 3, height / 3, density / 3, look).asImageBitmap()
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
+        listOf(COVER to R.string.photo_cover, INSIDE to R.string.photo_inside).forEachIndexed { index, (screen, about) ->
+            // As wide as the screens are to each other when both are as high.
+            val shape = screen.first / screen.second.toFloat()
+            Box(Modifier.weight(shape).aspectRatio(shape).clip(Fold.Corner).background(Fold.Obsidian).border(1.dp, Fold.Rim, Fold.Corner)) {
+                shown.getOrNull(index)?.let { Image(it, stringResource(about), Modifier.fillMaxWidth()) }
+            }
+        }
+    }
+    key(photo.file) {
+        Percent(R.string.photo_dark, photo.dark, 0..16) { photos.change(photos.photo?.copy(dark = it)) }
+        Percent(R.string.photo_across, photo.across, 0..20) { photos.change(photos.photo?.copy(across = it)) }
+        Percent(R.string.photo_down, photo.down, 0..20) { photos.change(photos.photo?.copy(down = it)) }
+    }
+    ToggleRow(stringResource(R.string.photo_line), photo.line) { photos.change(photos.photo?.copy(line = it)) }
+    QuietButton(stringResource(R.string.photo_remove), {
+        photos.change(null)
+        scope.launch(Dispatchers.IO) { photos.tidy() }
+    })
+    Hairline()
+}
+
+/** A slider in steps of five percent. */
+@Composable
+private fun Percent(title: Int, value: Float, range: IntRange, onChange: (Float) -> Unit) {
+    val steps = (value * 20).roundToInt()
+    Rail(stringResource(title), steps, range, stringResource(R.string.look_percent, steps * 5)) { onChange(it / 20f) }
 }
 
 /** The colours of the quick panel. */
@@ -241,9 +313,9 @@ private fun Context.open(vararg ways: Intent?) {
     }
 }
 
-private fun Context.saveStills(look: Look): Boolean = listOf("cover" to COVER, "open" to INSIDE).all { (name, screen) ->
+private fun Context.saveStills(look: Look, photo: Photo?): Boolean = listOf("cover" to COVER, "open" to INSIDE).all { (name, screen) ->
     val (width, height, density) = screen
-    savePicture("Luxaeris-$name", Backdrop().still(width, height, density, look))
+    savePicture("Luxaeris-$name", Backdrop.of(this, photo).still(width, height, density, look))
 }
 
 /** Puts a picture in the album of this app, in place of an earlier one with the same name. */
