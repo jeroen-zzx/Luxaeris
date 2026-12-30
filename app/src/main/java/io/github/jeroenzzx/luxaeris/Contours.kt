@@ -27,8 +27,11 @@ private enum class Detail(val brush: Int, val blur: Float, val share: Float, val
 
 val DETAILS = 1..5
 
-/** Takes the contours out of a photo of [width] by [height] [pixels]. This takes a moment, so not on the main thread. */
-fun draw(pixels: IntArray, width: Int, height: Int, detail: Int): Drawing {
+/**
+ * Takes the contours out of a photo of [width] by [height] [pixels]. This takes a moment, so not on the main thread. Of a
+ * [person], given as how much of each pixel that is, the outline always becomes a line.
+ */
+fun draw(pixels: IntArray, width: Int, height: Int, detail: Int, person: FloatArray? = null): Drawing {
     val how = Detail.entries[detail.coerceIn(DETAILS) - 1]
     val planes = Array(3) { c -> FloatArray(pixels.size) { (pixels[it] shr (16 - 8 * c) and 255) / 255f } }
     brush(planes, width, height, how.brush)
@@ -37,7 +40,8 @@ fun draw(pixels: IntArray, width: Int, height: Int, detail: Int): Drawing {
         planes.fold(255) { all, plane -> (all shl 8) or (plane[i] * 255f).roundToInt().coerceIn(0, 255) }
     }
     for (plane in planes) blur(plane, width, height, how.blur * 0.45f)
-    return Drawing(flat, trace(planes, width, height, how))
+    val outline = person?.copyOf()?.also { blur(it, width, height, max(2.5f, how.blur)) }
+    return Drawing(flat, trace(planes, width, height, how, outline))
 }
 
 /**
@@ -113,7 +117,7 @@ private fun blur(plane: FloatArray, width: Int, height: Int, sigma: Float) {
 }
 
 /** Finds the ridges of change, follows each as a supple line, and writes down how far each pixel is from one. */
-private fun trace(planes: Array<FloatArray>, width: Int, height: Int, how: Detail): IntArray {
+private fun trace(planes: Array<FloatArray>, width: Int, height: Int, how: Detail, outline: FloatArray?): IntArray {
     val size = width * height
     val across = FloatArray(size)
     val down = FloatArray(size)
@@ -130,6 +134,13 @@ private fun trace(planes: Array<FloatArray>, width: Int, height: Int, how: Detai
                 across[i] = gx
                 down[i] = gy
             }
+        }
+        if (outline != null && outline[i] in 0.04f..0.96f) {
+            // Along the edge of the person only that edge counts, or there would be two lines side by side.
+            val p = outline
+            across[i] = 1.5f * ((p[i + 1] - p[i - 1]) * 2 + p[i + 1 - width] - p[i - 1 - width] + p[i + 1 + width] - p[i - 1 + width])
+            down[i] = 1.5f * ((p[i + width] - p[i - width]) * 2 + p[i + width - 1] - p[i - width - 1] + p[i + width + 1] - p[i - width + 1])
+            force[i] = across[i] * across[i] + down[i] * down[i]
         }
     }
     for (i in 0 until size) force[i] = sqrt(force[i])

@@ -6,8 +6,12 @@
 
 - **11,512 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
 - **Colours without codes**: the app makes a photo in the right colours, from which Theme Park makes the theme.
-- **Your own photo** under the light: a band of light slides over it as you tilt the phone. Or turn the contours in it into bronze lines, along which the light runs: everywhere, or
-  around one person, with the photo itself as sharp or as soft as you like. It stays inside the app.
+- **Your own photo** under the light: a band of light slides over it as you tilt the phone. Or turn the contours in it into bronze lines, along which the light runs: everywhere, on
+  the person in it or around one spot, with the photo itself as sharp or as soft as you like. It stays inside the app.
+- **Depth in that photo**: whoever is in it comes away from the background as you tilt the phone. The app cuts the person out
+  by itself, on the phone, without internet.
+- **The night as you like it**: dimmed, candlelight, black and white, only the bronze, almost dark or black. From sunset to
+  sunrise, or between hours you set.
 - **One look**: what you change under Graphics also changes in FotoSlide and Salustua, unless you switch that off.
 - **A wallpaper that catches the light**, if you like: a bronze line that shines along with the sun and with how you hold the
   phone. For the home screen, the lock screen or both, and the app shows what each of them has. Android only lets its own
@@ -32,6 +36,8 @@ Needs Android 14 or later. In English and Dutch. The app itself explains, step b
 - `Fold.kt`, `Look.kt`, `Materials.kt`: from Salustua. The shaders and the light are the same letter for letter.
 - `Wallpaper.kt`: the bronze line as a wallpaper, lit by the sun and the rotation sensor.
 - `Photo.kt`, `Contours.kt`: the own photo, and the lines in it. A face is found with the detector in Android itself.
+- `Cutout.kt`: finds the person in a photo with MODNet, and makes up what is behind.
+- `Night.kt`: what the wallpaper becomes at night, and when.
 - `Screens.kt`: what goes on the home and the lock screen, and what came of it.
 - `RenderIcons.kt` (debug only): draws the icons on the graphics chip with the same shader library.
 - `tools/icons.py`: line drawings to sharp corners, and which app gets which icon.
@@ -49,5 +55,7 @@ Needs the debug app and an emulator with a graphics chip. Then `./gradlew :app:a
 ## Licence
 
 GPL-3.0, see [LICENSE](LICENSE). The line drawings come from [Lawnicons](https://github.com/LawnchairLauncher/lawnicons)
-(Apache License 2.0, see `third_party/lawnicons`), the typeface is Outfit (OFL, see `third_party/outfit`). Logos belong to
+(Apache License 2.0, see `third_party/lawnicons`), the typeface is Outfit (OFL, see `third_party/outfit`). People are
+found with [MODNet](https://github.com/ZHKKKe/MODNet), run by Google's LiteRT (both Apache License 2.0, see `third_party/modnet` and
+`third_party/litert`). Logos belong to
 their owners; this project has no tie with them or with Samsung.

@@ -98,8 +98,8 @@
     <string name="where_lock_photo">Foto voor het vergrendelscherm</string>
     <string name="where_home_photo">Foto voor het startscherm</string>
     <string name="photo_sharp">Scherpte van de foto</string>
-    <string name="photo_everywhere">Lijnen overal</string>
-    <string name="photo_spot">Rond één plek</string>
+    <string name="photo_everywhere">Overal</string>
+    <string name="photo_spot">Eén plek</string>
     <string name="photo_spot_about">Tik in het voorbeeld op wie het gaat. De lijnen komen dan vooral binnen het ovaal.</string>
     <string name="photo_spot_size">Grootte van de plek</string>
     <string name="photo_around">Lijnen daarbuiten</string>
@@ -107,4 +107,22 @@
     <string name="apart_about">Startscherm en vergrendelscherm krijgen elk een eigen foto en instellingen, en bewegen allebei.</string>
     <string name="where_apart_about">Dit mag van Android alleen via een eigen venster. Kies daar allebei de schermen: de achtergrond toont zelf op elk scherm het juiste beeld.</string>
     <string name="photo_shine">Licht over de foto</string>
+    <string name="step_night">4. Nachtstand, naar keuze</string>
+    <string name="step_night_about">Wat de bewegende achtergrond wordt als het donker is, op beide schermen. Je ziet het hier op je eigen achtergrond.</string>
+    <string name="night_same">Uit</string>
+    <string name="night_dimmed">Gedimd</string>
+    <string name="night_candle">Kaarslicht</string>
+    <string name="night_grey">Zwart-wit</string>
+    <string name="night_bronze">Alleen brons</string>
+    <string name="night_faint">Bijna donker</string>
+    <string name="night_black">Helemaal donker</string>
+    <string name="night_sun">Met de zon</string>
+    <string name="night_clock">Vaste tijden</string>
+    <string name="night_sun_about">Het komt geleidelijk op, vanaf zonsondergang tot ongeveer een half uur later.</string>
+    <string name="night_from">Vanaf</string>
+    <string name="night_until">Tot</string>
+    <string name="photo_depth">Diepte bij kantelen</string>
+    <string name="photo_person">Persoon</string>
+    <string name="photo_cutting">De persoon wordt uitgeknipt, op deze telefoon zelf…</string>
+    <string name="photo_nobody">Geen persoon gevonden in deze foto, dus er is niets om naar voren te halen.</string>
 </resources>

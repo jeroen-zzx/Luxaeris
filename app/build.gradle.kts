@@ -16,8 +16,10 @@ android {
         applicationId = "io.github.jeroenzzx.luxaeris"
         minSdk = 34
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
+        // The part that runs the model comes for four kinds of chips. Phones with Android 14 have this one.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -70,7 +72,10 @@ android {
         )
     }
 
-    androidResources { localeFilters += listOf("en", "nl") }
+    androidResources {
+        localeFilters += listOf("en", "nl")
+        noCompress += "tflite"
+    }
 }
 
 // Every library in the app, with its version, is written down in gradle.lockfile. One that is new or changed, also when
@@ -91,6 +96,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("dev.chrisbanes.haze:haze:2.3.0")
     implementation("dev.chrisbanes.haze:haze-blur:2.3.0")
+    implementation("com.google.ai.edge.litert:litert:2.5.0") {
+        // Only for a part of LiteRT that this app does not use.
+        exclude("com.google.guava", "guava")
+        exclude("org.jetbrains.kotlinx", "kotlinx-coroutines-guava")
+    }
 
     testImplementation("junit:junit:4.13.2")
 }

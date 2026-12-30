@@ -58,16 +58,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -173,6 +175,10 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
         })
         saved?.let { Text(stringResource(it), Modifier.announced(), style = MaterialTheme.typography.bodySmall, color = Fold.Quiet) }
     }
+    Panel(stringResource(R.string.step_night)) {
+        Note(R.string.step_night_about)
+        NightChoice(photos.home.photo)
+    }
     Panel(stringResource(R.string.step_other)) {
         Note(R.string.step_palette_about)
         QuietButton(stringResource(if (codes) R.string.codes_hide else R.string.codes_show), { codes = !codes })
@@ -219,23 +225,33 @@ private fun OwnPhoto(photos: PhotoOf) {
     if (failed) Text(stringResource(R.string.photo_failed), Modifier.announced(), color = Fold.Quiet)
     if (photo == null) return
 
-    val shown by produceState<Preview?>(null, photo, look) {
-        value = withContext(Dispatchers.Default) {
-            val backdrop = Backdrop.of(context, photo)
-            Preview(photo, backdrop.size, listOf(COVER, INSIDE).map { (width, height, density) ->
-                backdrop.quick(width / 3, height / 3, density / 3, look).asImageBitmap()
-            })
-        }
+    val shown by produceState<Preview?>(null, photo) {
+        // Two of them, since each keeps the size of its own screen.
+        value = withContext(Dispatchers.Default) { Preview(photo, List(2) { Backdrop.of(context, photo) }) }
     }
-    // Contours that were not made before take a second or two.
-    val drawing = photo.contours && shown?.photo.let { it == null || !it.contours || it.file != photo.file || it.detail != photo.detail }
+    // Cutting out and contours that were not made before take a few seconds.
+    val old = shown?.photo?.takeIf { it.file == photo.file }
+    val drawing = photo.contours && (old == null || !old.contours || old.detail != photo.detail)
+    val cutting = photo.cut && old?.cut != true
+    val light = LocalLight.current
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
         listOf(COVER to R.string.photo_cover, INSIDE to R.string.photo_inside).forEachIndexed { index, (screen, about) ->
             // As wide as the screens are to each other when both are as high.
             val shape = screen.first / screen.second.toFloat()
+            val said = stringResource(about)
             Box(Modifier.weight(shape).aspectRatio(shape).clip(Fold.Corner).background(Fold.Obsidian).border(1.dp, Fold.Rim, Fold.Corner)) {
-                shown?.pictures?.getOrNull(index)?.let { Image(it, stringResource(about), Modifier.fillMaxWidth()) }
-                val size = shown?.size
+                shown?.backdrops?.get(index)?.let { backdrop ->
+                    Canvas(Modifier.matchParentSize().semantics { contentDescription = said; role = Role.Image }) {
+                        val glint = light.glint.value
+                        // The same movement as on the wallpaper, as far as it can be told from the light in the app.
+                        val eye = (glint - AT_REST * SUN_SHARE).let { Offset(it.x / look.sideways.coerceAtLeast(0.2f), it.y / look.forward.coerceAtLeast(0.2f)) }
+                        backdrop.draw(
+                            drawContext.canvas.nativeCanvas, size.width.toInt(), size.height.toInt(), screen.third * size.width / screen.first, look,
+                            Sky(0f, 0f, 1f, light.red, light.green, light.blue), light.sun.value, glint, lean = Backdrop.leanOf(eye),
+                        )
+                    }
+                }
+                val size = shown?.backdrops?.first()?.size
                 if (photo.contours && photo.spot != null && size != null) SpotOver(photo, size) { across, down ->
                     photos.change(photos.photo?.run { copy(spot = spot?.copy(across = across, down = down)) })
                 }
@@ -249,20 +265,25 @@ private fun OwnPhoto(photos: PhotoOf) {
             }
         }
     }
-    if (photo.contours) Note(if (drawing) R.string.photo_drawing else R.string.photo_contours_about)
+    if (cutting) Note(R.string.photo_cutting) else if (drawing) Note(R.string.photo_drawing) else if (photo.contours) Note(R.string.photo_contours_about)
     key(photo.file, photo.contours) {
+        Percent(R.string.photo_depth, photo.depth, 0..20) { photos.change(photos.photo?.copy(depth = it)) }
+        if (photo.cut && !cutting && shown?.backdrops?.first()?.someone == false) Note(R.string.photo_nobody)
         if (photo.contours) {
             Percent(R.string.photo_sharp, photo.sharp, 0..20) { photos.change(photos.photo?.copy(sharp = it)) }
             Rail(stringResource(R.string.photo_detail), photo.detail, DETAILS) { photos.change(photos.photo?.copy(detail = it)) }
             Row(Modifier.fillMaxWidth()) {
-                Shape(stringResource(R.string.photo_everywhere), photo.spot == null, Modifier.weight(1f)) {
-                    photos.change(photos.photo?.copy(spot = null))
+                Shape(stringResource(R.string.photo_everywhere), photo.spot == null && !photo.person, Modifier.weight(1f)) {
+                    photos.change(photos.photo?.copy(spot = null, person = false))
+                }
+                Shape(stringResource(R.string.photo_person), photo.person, Modifier.weight(1f)) {
+                    photos.change(photos.photo?.copy(spot = null, person = true))
                 }
                 Shape(stringResource(R.string.photo_spot), photo.spot != null, Modifier.weight(1f)) {
                     if (photo.spot == null) scope.launch {
                         val spot = withContext(Dispatchers.Default) { photos.spot(photo.file) }
                         // Another photo may have come in the meantime.
-                        photos.photo?.let { if (it.file == photo.file) photos.change(it.copy(spot = spot)) }
+                        photos.photo?.let { if (it.file == photo.file) photos.change(it.copy(spot = spot, person = false)) }
                     }
                 }
             }
@@ -273,6 +294,8 @@ private fun OwnPhoto(photos: PhotoOf) {
                         photos.change(photos.photo?.run { copy(spot = this.spot?.copy(size = it)) })
                     }
                 }
+            }
+            if (photo.spot != null || photo.person) {
                 Percent(R.string.photo_around, photo.around, 0..20) { photos.change(photos.photo?.copy(around = it)) }
             }
         }
@@ -289,8 +312,8 @@ private fun OwnPhoto(photos: PhotoOf) {
     Hairline()
 }
 
-/** The two screens with a [photo] on them, which is [size] large. */
-private class Preview(val photo: Photo, val size: Pair<Int, Int>?, val pictures: List<ImageBitmap>)
+/** The two screens with a [photo] on them. */
+private class Preview(val photo: Photo, val backdrops: List<Backdrop>)
 
 /** Shows on an example where the lines gather. A tap brings them there. */
 @Composable

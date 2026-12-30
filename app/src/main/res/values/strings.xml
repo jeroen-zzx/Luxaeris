@@ -99,8 +99,8 @@
     <string name="where_lock_photo">Photo for the lock screen</string>
     <string name="where_home_photo">Photo for the home screen</string>
     <string name="photo_sharp">Sharpness of the photo</string>
-    <string name="photo_everywhere">Lines everywhere</string>
-    <string name="photo_spot">Around one spot</string>
+    <string name="photo_everywhere">Everywhere</string>
+    <string name="photo_spot">One spot</string>
     <string name="photo_spot_about">Tap whoever it is about in the example. The lines gather inside the oval.</string>
     <string name="photo_spot_size">Size of the spot</string>
     <string name="photo_around">Lines outside it</string>
@@ -108,4 +108,22 @@
     <string name="apart_about">The home screen and the lock screen each get their own photo and settings, and both move.</string>
     <string name="where_apart_about">Android only lets its own window do this. Choose both screens there: the wallpaper itself shows the right image on each of them.</string>
     <string name="photo_shine">Light over the photo</string>
+    <string name="step_night">4. At night, if you like</string>
+    <string name="step_night_about">What the moving wallpaper becomes when it is dark, on both screens. The examples show your own.</string>
+    <string name="night_same">No change</string>
+    <string name="night_dimmed">Dimmed</string>
+    <string name="night_candle">Candlelight</string>
+    <string name="night_grey">Black and white</string>
+    <string name="night_bronze">Only bronze</string>
+    <string name="night_faint">Almost dark</string>
+    <string name="night_black">Fully dark</string>
+    <string name="night_sun">With the sun</string>
+    <string name="night_clock">Fixed hours</string>
+    <string name="night_sun_about">It comes gradually, from sunset to about half an hour later.</string>
+    <string name="night_from">From</string>
+    <string name="night_until">Until</string>
+    <string name="photo_depth">Depth when you tilt</string>
+    <string name="photo_person">On the person</string>
+    <string name="photo_cutting">The person is being cut out, on this phone itself…</string>
+    <string name="photo_nobody">No person found in this photo, so there is nothing to bring forward.</string>
 </resources>
