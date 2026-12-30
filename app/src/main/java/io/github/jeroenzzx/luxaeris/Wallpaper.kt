@@ -1,0 +1,262 @@
+package io.github.jeroenzzx.luxaeris
+
+import android.app.WallpaperColors
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Picture
+import android.graphics.RuntimeShader
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.PowerManager
+import android.provider.Settings
+import android.service.wallpaper.WallpaperService
+import android.view.Choreographer
+import android.view.Surface
+import android.view.SurfaceHolder
+import androidx.compose.ui.geometry.Offset
+import androidx.core.content.ContextCompat
+import kotlin.math.exp
+import kotlin.math.sqrt
+
+/** The black with the bronze line, as [Modifier.backdrop] draws it, but on any canvas. */
+class Backdrop {
+    private val shader = RuntimeShader(LIB + BACKDROP)
+    private val paint = Paint().apply { shader = this@Backdrop.shader }
+
+    fun draw(canvas: android.graphics.Canvas, width: Int, height: Int, density: Float, look: Look, sky: Sky, sun: Offset, glint: Offset) {
+        shader.setFloatUniform("uOrigin", 0f, 0f)
+        shader.setFloatUniform("uSize", width.toFloat(), height.toFloat())
+        shader.setFloatUniform("uWindow", width.toFloat(), height.toFloat())
+        shader.setFloatUniform("uDp", density)
+        shader.setFloatUniform("uRadius", 0f)
+        shader.setFloatUniform("uWide", if (width / density >= 600f) 1f else 0f)
+        shader.setFloatUniform("uLine", look.line.ordinal.toFloat())
+        shader.setFloatUniform("uWarm", look.warmth)
+        shader.setFloatUniform("uGain", look.bronze, look.glass, look.grain)
+        shader.setFloatUniform("uSun", sun.x, sun.y)
+        shader.setFloatUniform("uGlint", glint.x, glint.y)
+        shader.setFloatUniform("uLamp", sky.red, sky.green, sky.blue)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+    }
+
+    /** One picture of it at rest, for a screen on which nothing may move. */
+    fun still(width: Int, height: Int, density: Float, look: Look): Bitmap {
+        val picture = Picture()
+        draw(picture.beginRecording(width, height), width, height, density, look, Sky.NOON, AT_REST, AT_REST * SUN_SHARE)
+        picture.endRecording()
+        // These programs only run on the graphics chip.
+        val drawn = Bitmap.createBitmap(picture, width, height, Bitmap.Config.HARDWARE)
+        return drawn.copy(Bitmap.Config.ARGB_8888, false).also { drawn.recycle() }
+    }
+}
+
+/** A spring that never swings past where it is going, the same as the apps have. */
+class Spring(private val stiffness: Float, start: Offset) {
+    var place = start
+        private set
+    private var speed = Offset.Zero
+
+    /** Moves on for [seconds] towards [goal], and says whether there is still some way to go. */
+    fun step(goal: Offset, seconds: Float): Boolean {
+        val pace = sqrt(stiffness)
+        val away = place - goal
+        val push = speed + away * pace
+        val fade = exp(-pace * seconds)
+        place = goal + (away + push * seconds) * fade
+        speed = (speed - push * (pace * seconds)) * fade
+        if ((place - goal).getDistance() > 0.0005f || speed.getDistance() > 0.002f) return true
+        jump(goal)
+        return false
+    }
+
+    fun jump(goal: Offset) {
+        place = goal
+        speed = Offset.Zero
+    }
+}
+
+/**
+ * The bronze line as a wallpaper. Its light is the one from the apps: the sun, and how the phone is held. It only listens
+ * and draws while the wallpaper is in sight, and draws nothing while the phone lies still.
+ */
+class LightWallpaper : WallpaperService() {
+    override fun onCreateEngine(): Engine = Bronze()
+
+    private inner class Bronze : Engine(), SensorEventListener, SharedPreferences.OnSharedPreferenceChangeListener,
+        Choreographer.FrameCallback {
+        private val sensors = getSystemService(SensorManager::class.java)
+        private val power = getSystemService(PowerManager::class.java)
+        private val prefs = getSharedPreferences("look", Context.MODE_PRIVATE)
+        private var look = Look.from(prefs.getString("look", null))
+        private val backdrop = Backdrop()
+        private var sky = Sky.now()
+        private var looked = 0L
+        private var eye = Eye()
+        private val turn = FloatArray(9)
+        private var aim = AT_REST
+        private var mirrored = AT_REST * SUN_SHARE
+        private val sun = Spring(60f, aim)
+        private val glint = Spring(120f, mirrored)
+        private var width = 0
+        private var height = 0
+        private var seen = false
+        private var waiting = false
+        private var before = 0L
+
+        private val saving = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (seen) listen()
+            }
+        }
+
+        override fun onCreate(holder: SurfaceHolder) {
+            super.onCreate(holder)
+            prefs.registerOnSharedPreferenceChangeListener(this)
+            ContextCompat.registerReceiver(
+                this@LightWallpaper, saving, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+
+        override fun onDestroy() {
+            quiet()
+            prefs.unregisterOnSharedPreferenceChangeListener(this)
+            unregisterReceiver(saving)
+            super.onDestroy()
+        }
+
+        override fun onVisibilityChanged(visible: Boolean) {
+            seen = visible
+            if (visible) {
+                // Whoever picks up the phone again may hold it in another way.
+                eye = Eye()
+                listen()
+                draw()
+            } else {
+                quiet()
+            }
+        }
+
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            this.width = width
+            this.height = height
+            draw()
+        }
+
+        override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) = draw()
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            width = 0
+            quiet()
+        }
+
+        private fun quiet() {
+            sensors.unregisterListener(this)
+            Choreographer.getInstance().removeFrameCallback(this)
+            waiting = false
+        }
+
+        private fun listen() {
+            sensors.unregisterListener(this)
+            sky = Sky.now()
+            looked = System.currentTimeMillis()
+            val sensor = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            val moving = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+            if (sensor != null && moving && (look.inPowerSave || !power.isPowerSaveMode)) {
+                sensors.registerListener(this, sensor, THIRTY_TIMES_A_SECOND)
+            } else {
+                aim = AT_REST
+                mirrored = AT_REST * SUN_SHARE
+                move()
+            }
+        }
+
+        override fun onSensorChanged(event: SensorEvent) {
+            val now = System.currentTimeMillis()
+            if (now - looked > EVERY_MINUTE) {
+                looked = now
+                sky = Sky.now()
+            }
+            SensorManager.getRotationMatrixFromVector(turn, event.values)
+            val rotation = displayContext?.display?.rotation ?: Surface.ROTATION_0
+            val from = seenBy(turn, sky, rotation)
+            val mirror = eye.seenBy(turn, rotation)
+            val to = Offset(mirror.x * look.sideways, mirror.y * look.forward) + from * SUN_SHARE
+            if ((from - aim).getDistance() > STILL || (to - mirrored).getDistance() > STILL) {
+                aim = from
+                mirrored = to
+                move()
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+        private fun move() {
+            if (waiting || !seen) return
+            waiting = true
+            before = 0L
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+
+        override fun doFrame(now: Long) {
+            if (!waiting) return
+            val passed = if (before == 0L) FRAME else (now - before) / 1e9f
+            // A screen of 120 hertz gets every second frame: a reflection this soft looks the same, at half the work.
+            if (passed < FRAME * 0.75f) {
+                Choreographer.getInstance().postFrameCallback(this)
+                return
+            }
+            before = now
+            val a = sun.step(aim, passed.coerceAtMost(0.1f))
+            val b = glint.step(mirrored, passed.coerceAtMost(0.1f))
+            draw()
+            waiting = a || b
+            if (waiting) Choreographer.getInstance().postFrameCallback(this)
+        }
+
+        private fun draw() {
+            val surface = surfaceHolder.surface
+            if (width == 0 || !surface.isValid) return
+            val density = (displayContext ?: this@LightWallpaper).resources.displayMetrics.density
+            val canvas = surface.lockHardwareCanvas() ?: return
+            try {
+                backdrop.draw(canvas, width, height, density, look, sky, sun.place, glint.place)
+            } finally {
+                surface.unlockCanvasAndPost(canvas)
+            }
+        }
+
+        override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
+            val old = look
+            look = Look.from(prefs.getString("look", null))
+            if (look.warmth != old.warmth) notifyColorsChanged()
+            if (seen) {
+                listen()
+                draw()
+            }
+        }
+
+        /** From these Samsung makes the colour palette for the quick panel, the settings and its own apps. */
+        override fun onComputeColors() = paletteOf(look)
+    }
+
+    private companion object {
+        const val FRAME = 1 / 60f
+    }
+}
+
+fun paletteOf(look: Look): WallpaperColors {
+    fun warm(red: Int, green: Int, blue: Int) = Color.valueOf(
+        red / 255f, (green / 255f * (1f - 0.09f * look.warmth)).coerceIn(0f, 1f), (blue / 255f * (1f - 0.24f * look.warmth)).coerceIn(0f, 1f),
+    )
+    return WallpaperColors(
+        warm(0xB5, 0x80, 0x5F), warm(0xE3, 0xAE, 0x8E), warm(0x4F, 0x32, 0x26), WallpaperColors.HINT_SUPPORTS_DARK_THEME,
+    )
+}

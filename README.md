@@ -1,0 +1,44 @@
+# Luxaeris
+
+**Satin bronze on frosted glass for your whole phone.** *Lux aeris* is Latin for "light of bronze".
+
+![Two dozen icons of thin bronze lines on dark glass](docs/images/icons.png)
+
+- **11,482 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
+- **A wallpaper that catches the light**, if you like: a bronze line that shines along with the sun and with how you hold the
+  phone. For the home screen, the lock screen or both. You can also keep your own.
+- **Colour codes** for the quick panel and the keyboard.
+- **No permissions**, no account, no internet. The place of the sun follows from your time zone.
+
+Made for a Galaxy Z Fold 7 with Samsung's own Theme Park, folded and unfolded. The icons are also offered to other launchers
+that take icon packs. Early days: tried in an emulator, not yet proven on every phone.
+
+## Installing
+
+- **With updates**: add `https://github.com/jeroen-zzx/Luxaeris` to [Obtainium](https://github.com/ImranR98/Obtainium).
+- **By hand**: take the APK from the [latest release](https://github.com/jeroen-zzx/Luxaeris/releases/latest).
+
+Needs Android 14 or later. In English and Dutch. The app itself explains, step by step, how to apply everything.
+
+## How it is made
+
+- `Fold.kt`, `Look.kt`, `Materials.kt`: from Salustua. The shaders and the light are the same letter for letter.
+- `Wallpaper.kt`: the bronze line as a wallpaper, lit by the sun and the rotation sensor. Asks for no permissions.
+- `RenderIcons.kt` (debug only): draws the icons on the graphics chip with the same shader library.
+- `tools/icons.py`: line drawings to sharp corners, and which app gets which icon.
+
+## Making the icons again
+
+    python3 tools/icons.py glyphs glyphs.txt
+    adb shell "run-as io.github.jeroenzzx.luxaeris.debug sh -c 'cat > files/glyphs.txt'" < glyphs.txt
+    adb shell am start -n io.github.jeroenzzx.luxaeris.debug/io.github.jeroenzzx.luxaeris.RenderIcons
+    adb exec-out run-as io.github.jeroenzzx.luxaeris.debug cat files/icons.zip > icons.zip    # when logcat says done
+    python3 tools/icons.py pack icons.zip
+
+Needs the debug app and an emulator with a graphics chip. Then `./gradlew :app:assemblePreview` for the phone.
+
+## Licence
+
+GPL-3.0, see [LICENSE](LICENSE). The line drawings come from [Lawnicons](https://github.com/LawnchairLauncher/lawnicons)
+(Apache License 2.0, see `third_party/lawnicons`), the typeface is Outfit (OFL, see `third_party/outfit`). Logos belong to
+their owners; this project has no tie with them or with Samsung.
