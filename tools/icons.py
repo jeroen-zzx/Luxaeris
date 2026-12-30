@@ -2,6 +2,7 @@
 """Makes the icon pack.
 
   icons.py glyphs OUT.txt      the lines of every icon, for the renderer in the debug app
+  icons.py add SOME.zip        the same as pack, but keeps the pictures that are there
   icons.py pack RENDERED.zip   puts the rendered pictures in the app and writes which app gets which
 
 The pictures are drawn by the debug app (RenderIcons.kt) with the same programs as the apps use. See README.md.
@@ -26,11 +27,75 @@ OWN = {
     "own_luxaeris": ["M40 22C40 90 152 102 152 170", "M72 22C78 72 170 92 170 146"],
     "own_calendar": ["M42 38H150A16 16 0 0 1 166 54V150A16 16 0 0 1 150 166H42A16 16 0 0 1 26 150V54A16 16 0 0 1 42 38Z",
                      "M26 78H166", "M62 22V52", "M130 22V52", "M96 100V142", "M75 121H117"],
+    # Symbols of our own for apps that Lawnicons does not have, not their logos.
+    "own_50five": ["M88 46H42V88H64A29 29 0 0 1 64 146H34", "M134 46A28 28 0 0 1 162 74V118A28 28 0 0 1 106 118V74A28 28 0 0 1 134 46Z"],
+    "own_epassi": ["M34 96H158A62 62 0 1 0 138 142"],
+    "own_fixi": ["M96 172L52 112A56 56 0 1 1 140 112Z", "M96 50V84", "M96 105V106"],
+    "own_ggd": ["M26 58H166V158H26Z", "M70 58V34H122V58", "M96 84V132", "M72 108H120"],
+    "own_golf": ["M70 166V26L138 56L70 86", "M34 166H158"],
+    "own_gotogate": ["M24 48H168V144H24Z", "M126 48V144", "M46 96H98", "M78 74L100 96L78 118"],
+    "own_healthtrain": ["M96 164L34 102A38 38 0 0 1 96 52A38 38 0 0 1 158 102Z", "M54 104H78L90 80L104 124L113 104H138"],
+    "own_ibood": ["M46 26H146L166 56V168H26V56Z", "M26 56H166", "M66 84A30 30 0 0 0 126 84"],
+    "own_indigo_neo": ["M28 28H164V164H28Z", "M76 134V58H102A23 23 0 0 1 102 104H76"],
+    "own_rova": ["M30 52H162", "M74 52V28H118V52", "M44 52L54 168H138L148 52", "M82 82V138", "M110 82V138"],
+    "own_mijn_zorg": ["M70 26H122V70H166V122H122V166H70V122H26V70H70Z"],
+    "own_multitankcard": ["M34 166V30H110V166", "M22 166H122", "M54 54H90V84H54Z", "M110 92H132V132A13 13 0 0 0 158 132V70L134 46"],
+    "own_mywhoosh": ["M22 122A28 28 0 1 0 78 122A28 28 0 1 0 22 122Z", "M114 122A28 28 0 1 0 170 122A28 28 0 1 0 114 122Z", "M50 122L74 72H124L142 122", "M74 72L96 122L124 72", "M50 122H96", "M62 54H86", "M124 72L118 46H140"],
+    "own_nextenergy": ["M108 22L42 106H92L84 170L150 86H100Z"],
+    "own_nmbrs": ["M76 26L60 166", "M132 26L116 166", "M34 70H164", "M28 122H158"],
+    "own_ohra": ["M24 100A72 72 0 0 1 168 100Z", "M96 100V148A14 14 0 0 0 124 148"],
+    "own_ouderapp": ["M41 50A22 22 0 1 0 85 50A22 22 0 1 0 41 50Z", "M28 166V94H98V166", "M125 92A16 16 0 1 0 157 92A16 16 0 1 0 125 92Z", "M118 166V126H164V166"],
+    "own_pathe": ["M26 78H166V164H26Z", "M26 74L20 44L156 22L162 52Z", "M62 37L76 66", "M106 30L120 59"],
+    "own_pokeraid": ["M22 96A74 74 0 1 0 170 96A74 74 0 1 0 22 96Z", "M22 96H72", "M120 96H170", "M72 96A24 24 0 1 0 120 96A24 24 0 1 0 72 96Z"],
+    "own_quatt": ["M22 44H170V148H22Z", "M50 96A32 32 0 1 0 114 96A32 32 0 1 0 50 96Z", "M82 64V128", "M50 96H114", "M142 72V120", "M48 148V164", "M144 148V164"],
+    "own_rainsignal": ["M56 112A34 34 0 0 1 60 44A46 46 0 0 1 146 58A28 28 0 0 1 142 112Z", "M66 134L56 162", "M102 134L92 162", "M138 134L128 162"],
+    "own_runescape": ["M132 28H164V60L88 136L56 104Z", "M40 104L88 152", "M62 130L30 162"],
+    "own_schiphol": ["M96 22L108 40V78L168 112V128L108 112V144L126 158V170L96 162L66 170V158L84 144V112L24 128V112L84 78V40Z"],
+    "own_supernds": ["M34 24H158V92H34Z", "M34 92V168H158V92", "M60 46H132V70H60Z", "M76 114H116V146H76Z", "M54 130V131", "M138 130V131"],
+    "own_ubigi": ["M44 22H118L148 52V170H44Z", "M68 88H124V144H68Z", "M96 88V144", "M68 116H124"],
+    "own_vomar": ["M22 34H48L68 122H146L166 62H56", "M68 152A10 10 0 1 0 88 152A10 10 0 1 0 68 152Z", "M126 152A10 10 0 1 0 146 152A10 10 0 1 0 126 152Z"],
+    "own_vue": ["M24 52H168V82A14 14 0 0 0 168 110V140H24V110A14 14 0 0 0 24 82Z", "M82 74L118 96L82 118Z"],
+    "own_vueling": ["M26 42L78 156L130 42", "M142 146A12 12 0 1 0 166 146A12 12 0 1 0 142 146Z"],
+    "own_woox": ["M26 90L96 26L166 90V166H26Z", "M62 108A48 48 0 0 1 130 108", "M78 128A26 26 0 0 1 114 128", "M96 147V148"],
+    "own_ziggo": ["M22 38H170V134H22Z", "M62 164H130", "M80 62L118 86L80 110Z"],
 }
 OWN_APPS = [
     ("io.github.jeroenzzx.salustua", "own_salustua"), ("io.github.jeroenzzx.fotoslide", "own_fotoslide"),
     ("io.github.jeroenzzx.luxaeris", "own_luxaeris"),
 ]
+
+MORE_APPS = dict(line.split() for line in """
+com.plugz.app50five/com.plugz.app50five.MainActivity 50five
+us.yourcamp.app/us.yourcamp.app.MainActivity epassi
+com.decos.fixi2.citizen/com.decos.fixi2.citizen.MainActivity fixi
+nl.ggdreisvaccinaties.ggdreistmee/activities.MainActivity ggd
+com.ngf.mijngolf/com.ngf.mijngolf.MainActivity golf
+com.etraveli.android/com.etraveli.android.NavigationActivity gotogate
+nl.healthtrain.ht.prod/crc640636d4a1074e32bb.MainActivity healthtrain
+com.ibood.app/com.ibood.app.MainActivity ibood
+com.opngo.live/com.opngo.activity.LauncherActivity indigo_neo
+io.fstr.rova/io.fstr.rova.MainActivity rova
+nl.ditzo.android.mijnditzo/nl.mijnverzekering.flutter_integration.FlutterBridgeActivity mijn_zorg
+com.outsystemsenterprise.mtc.MultiTankcard/com.outsystemsenterprise.mtc.MultiTankcard.MainActivity multitankcard
+com.mywhoosh.whooshgame/com.epicgames.unreal.SplashActivity mywhoosh
+com.nextenergy.mobile/com.nextenergy.mobile.MainActivity nextenergy
+com.nmbrsmobile.nmbrsess/crc64bdb9c38958c20c7c.MainActivity nmbrs
+nl.ohra.android/nl.ohra.android.ui.root.RootActivity ohra
+nl.ouderportaal.ouderapp/nl.ouderportaal.ouderapp.MainActivity ouderapp
+net.sharewire.Pathe2/com.cinemaspathegaumont.cgp.ui.activity.SplashActivity pathe
+me.pokeraid/me.pokelounge.main.MainActivity pokeraid
+io.quatt.mobile.android/io.quatt.MainActivity quatt
+eu.rainsignal.app/eu.rainsignal.rainsignal.MainActivity rainsignal
+com.jagex.runescape.android/com.jagex.android.MainActivity runescape
+org.schiphol/org.schiphol.MainActivity schiphol
+com.supernds.pro/com.opendoorstudios.ds4droid.RequestPermissions supernds
+com.transatel.selfcare.ubigi/com.transatel.selfcare.ubigi.MainActivity ubigi
+com.nakko.vomar/com.nakko.vomar.init.SplashActivity vomar
+nl.widgets.jt/com.vue.MainActivity vue
+com.mo2o.vueling/com.vueling.presentation.activities.HelloImageActivity vueling
+com.wooxhome.smart/com.smart.ThingSplashActivity woox
+com.lgi.ziggotv/com.libertyglobal.horizonx.MainActivity ziggo
+""".strip().splitlines())
 
 
 def path(data):
@@ -322,11 +387,17 @@ def glyphs(target):
     print("\n".join(wrong[:20]))
 
 
-def pack(rendered):
+def add(rendered):
+    """Puts a few new pictures beside those that are there, so the rest does not change."""
+    pack(rendered, afresh=False)
+
+
+def pack(rendered, afresh=True):
     folder = RES / "drawable-nodpi"
-    for old in folder.glob("fold_*.webp"):
-        old.unlink()
-    drawn = set()
+    if afresh:
+        for old in folder.glob("fold_*.webp"):
+            old.unlink()
+    drawn = {old.stem.removeprefix("fold_") for old in folder.glob("fold_*.webp")}
     with zipfile.ZipFile(rendered) as pictures:
         for name in pictures.namelist():
             stem = Path(name).stem
@@ -340,6 +411,7 @@ def pack(rendered):
     for app, drawable in OWN_APPS:
         for end in ("", ".debug"):
             given[f"ComponentInfo{{{app}{end}/{app}.MainActivity}}"] = drawable
+    given |= {f"ComponentInfo{{{app}}}": "own_" + drawable for app, drawable in MORE_APPS.items()}
     for item in items:
         component = item.get("component")
         if item.tag == "calendar":
@@ -369,4 +441,4 @@ def both(name, text):
 
 
 if __name__ == "__main__":
-    dict(glyphs=glyphs, pack=pack)[sys.argv[1]](sys.argv[2])
+    dict(glyphs=glyphs, pack=pack, add=add)[sys.argv[1]](sys.argv[2])

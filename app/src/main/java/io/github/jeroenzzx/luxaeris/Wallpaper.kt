@@ -27,8 +27,8 @@ import kotlin.math.exp
 import kotlin.math.sqrt
 
 /** The black with the bronze line, as [Modifier.backdrop] draws it, but on any canvas. */
-class Backdrop {
-    private val shader = RuntimeShader(LIB + BACKDROP)
+class Backdrop(program: String = BACKDROP) {
+    private val shader = RuntimeShader(LIB + program)
     private val paint = Paint().apply { shader = this@Backdrop.shader }
 
     fun draw(canvas: android.graphics.Canvas, width: Int, height: Int, density: Float, look: Look, sky: Sky, sun: Offset, glint: Offset) {
@@ -57,6 +57,23 @@ class Backdrop {
         return drawn.copy(Bitmap.Config.ARGB_8888, false).also { drawn.recycle() }
     }
 }
+
+/**
+ * A picture for Theme Park, which makes the colours of a theme from a photo: a large sheet of satin bronze in black. Three
+ * colours, so that there is little to choose wrong, and good enough to look at as a wallpaper.
+ */
+const val SHEET = """
+half4 main(float2 p) {
+  float2 at = p / uWindow;
+  float edge = mix(-0.12, 1.20, smoothstep(0.02, 1.0, at.y));
+  float d = (at.x - edge) * uWindow.x / uDp;
+  float inside = 1.0 - smoothstep(-0.8, 0.8, d);
+  float v = 0.60 + 0.19 * lobe(at.x * 0.7 - at.y + 0.42, 0.30);
+  v += 0.24 * exp(-abs(d) / 2.2);
+  float3 c = mix(float3(0.039, 0.039, 0.047), bronzeRamp(v), inside);
+  return half4(half3(c + dither(p)), 1.0);
+}
+"""
 
 /** A spring that never swings past where it is going, the same as the apps have. */
 class Spring(private val stiffness: Float, start: Offset) {

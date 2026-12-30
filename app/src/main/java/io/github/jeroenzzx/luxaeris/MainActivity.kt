@@ -27,9 +27,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -94,31 +98,40 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
     val looks = LocalLooks.current
     val scope = rememberCoroutineScope()
     var saved by remember { mutableStateOf<Int?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var codes by rememberSaveable { mutableStateOf(false) }
 
+    fun openThemePark() = context.open(
+        context.packageManager.getLaunchIntentForPackage(THEME_PARK),
+        Intent(Intent.ACTION_VIEW, Uri.parse("samsungapps://ProductDetail/$THEME_PARK")),
+    )
+
+    Panel(stringResource(R.string.step_colours)) {
+        Note(R.string.step_colours_about)
+        PrimaryButton(stringResource(R.string.step_colours_go), {
+            scope.launch {
+                failed = !withContext(Dispatchers.Default) {
+                    val (width, height, density) = COVER
+                    context.savePicture("Luxaeris-kleuren", Backdrop(SHEET).still(width, height, density, looks.look))
+                }
+                if (!failed) openThemePark()
+            }
+        }, Modifier.fillMaxWidth())
+        if (failed) Note(R.string.step_still_failed)
+        listOf(R.string.step_colours_1, R.string.step_colours_2, R.string.step_colours_3, R.string.step_colours_4)
+            .forEachIndexed { index, step ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("${index + 1}", color = Fold.Quiet)
+                    Text(stringResource(step))
+                }
+            }
+        Hairline()
+        Text(stringResource(R.string.step_example))
+        Example()
+    }
     Panel(stringResource(R.string.step_icons)) {
         Note(R.string.step_icons_about)
-        PrimaryButton(stringResource(R.string.step_icons_open), {
-            context.open(
-                context.packageManager.getLaunchIntentForPackage(THEME_PARK),
-                Intent(Intent.ACTION_VIEW, Uri.parse("samsungapps://ProductDetail/$THEME_PARK")),
-            )
-        }, Modifier.fillMaxWidth())
-    }
-    Panel(stringResource(R.string.step_palette)) { Note(R.string.step_palette_about) }
-    Panel(stringResource(R.string.step_panel)) {
-        Note(R.string.step_panel_about)
-        Swatch(R.string.colour_ground, Color(0xFF131316))
-        Swatch(R.string.colour_off, Fold.Glass)
-        Swatch(R.string.colour_on, Color(0xFF7E5642))
-        Swatch(R.string.colour_slider, Fold.Bronze)
-        Swatch(R.string.colour_symbols, Fold.Sand)
-    }
-    Panel(stringResource(R.string.step_keyboard)) {
-        Note(R.string.step_keyboard_about)
-        Swatch(R.string.colour_ground, Fold.Obsidian)
-        Swatch(R.string.colour_keys, Fold.Glass)
-        Swatch(R.string.colour_enter, Fold.Espresso)
-        Swatch(R.string.colour_letters, Fold.Sand)
+        SecondaryButton(stringResource(R.string.step_icons_open), ::openThemePark, Modifier.fillMaxWidth())
     }
     Panel(stringResource(R.string.step_wallpaper)) {
         Note(R.string.step_wallpaper_about)
@@ -139,6 +152,58 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
             }
         }, Modifier.fillMaxWidth())
         saved?.let { Text(stringResource(it), Modifier.announced(), style = MaterialTheme.typography.bodySmall, color = Fold.Quiet) }
+    }
+    Panel(stringResource(R.string.step_other)) {
+        Note(R.string.step_palette_about)
+        QuietButton(stringResource(if (codes) R.string.codes_hide else R.string.codes_show), { codes = !codes })
+        if (codes) {
+            Note(R.string.step_panel_about)
+            Text(stringResource(R.string.step_panel))
+            Swatch(R.string.colour_ground, Panels.Ground)
+            Swatch(R.string.colour_off, Panels.Off)
+            Swatch(R.string.colour_on, Panels.On)
+            Swatch(R.string.colour_slider, Fold.Bronze)
+            Swatch(R.string.colour_symbols, Fold.Sand)
+            Hairline()
+            Text(stringResource(R.string.step_keyboard))
+            Swatch(R.string.colour_ground, Fold.Obsidian)
+            Swatch(R.string.colour_keys, Fold.Glass)
+            Swatch(R.string.colour_enter, Fold.Espresso)
+            Swatch(R.string.colour_letters, Fold.Sand)
+        }
+    }
+}
+
+/** The colours of the quick panel. */
+private object Panels {
+    val Ground = Color(0xFF131316)
+    val Off = Fold.Glass
+    val On = Color(0xFF7E5642)
+}
+
+/** A quick panel and a keyboard in small, to compare the phone with. */
+@Composable
+private fun Example() = Column(
+    Modifier.fillMaxWidth().background(Panels.Ground, Fold.Corner).border(1.dp, Fold.Rim, Fold.Corner).padding(16.dp),
+    Arrangement.spacedBy(14.dp),
+) {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        listOf(Icons.Waves to true, Icons.Pulse to true, Icons.Bars to false, Icons.Play to false).forEach { (icon, on) ->
+            Box(Modifier.size(46.dp).background(if (on) Panels.On else Panels.Off, CircleShape), Alignment.Center) {
+                Icon(icon, null, Modifier.size(20.dp), Fold.Sand)
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(14.dp).background(Panels.Off, CircleShape)) {
+        Box(Modifier.fillMaxWidth(0.6f).height(14.dp).background(Fold.Bronze, CircleShape))
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp)) {
+        "asdfgh".forEach {
+            Box(Modifier.weight(1f).height(34.dp).background(Fold.Glass, Fold.Corner), Alignment.Center) {
+                Text("$it", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Box(Modifier.weight(1.5f).height(34.dp).background(Panels.On, Fold.Corner))
     }
 }
 
@@ -178,22 +243,33 @@ private fun Context.open(vararg ways: Intent?) {
 
 private fun Context.saveStills(look: Look): Boolean = listOf("cover" to COVER, "open" to INSIDE).all { (name, screen) ->
     val (width, height, density) = screen
+    savePicture("Luxaeris-$name", Backdrop().still(width, height, density, look))
+}
+
+/** Puts a picture in the album of this app, in place of an earlier one with the same name. */
+private fun Context.savePicture(name: String, picture: Bitmap): Boolean {
+    val album = Environment.DIRECTORY_PICTURES + "/Luxaeris"
+    val all = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    // Without a permission an app only sees, and so only removes, pictures it made itself.
+    contentResolver.delete(
+        all, "${MediaStore.Images.Media.DISPLAY_NAME} = ? AND ${MediaStore.Images.Media.RELATIVE_PATH} = ?", arrayOf("$name.png", "$album/"),
+    )
     val about = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, "Luxaeris-$name.png")
+        put(MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Luxaeris")
+        put(MediaStore.Images.Media.RELATIVE_PATH, album)
         put(MediaStore.Images.Media.IS_PENDING, 1)
     }
-    val place = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, about) ?: return@all false
+    val place = contentResolver.insert(all, about) ?: return false
     val written = runCatching {
-        contentResolver.openOutputStream(place)!!.use { Backdrop().still(width, height, density, look).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        contentResolver.openOutputStream(place)!!.use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }.getOrDefault(false)
     if (written) {
         contentResolver.update(place, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
     } else {
         contentResolver.delete(place, null, null)
     }
-    written
+    return written
 }
 
 // The icons ----------------------------------------------------------------------------------------------------------

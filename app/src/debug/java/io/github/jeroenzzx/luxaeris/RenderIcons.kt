@@ -1,6 +1,7 @@
 package io.github.jeroenzzx.luxaeris
 
 import android.app.Activity
+import android.app.WallpaperColors
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.BlurMaskFilter
@@ -33,6 +34,8 @@ class RenderIcons : Activity() {
         super.onCreate(saved)
         val only = intent.getStringExtra("only")?.split(',')?.toSet()
         thread {
+            val colours = WallpaperColors.fromBitmap(Backdrop(SHEET).still(1080, 2520, 2.8f, Look()))
+            Log.i("RenderIcons", "photo: ${listOf(colours.primaryColor, colours.secondaryColor, colours.tertiaryColor).map { it?.toArgb()?.toUInt()?.toString(16) }}")
             val target = File(filesDir, "icons.zip")
             val part = File(filesDir, "icons.part")
             var count = 0

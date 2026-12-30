@@ -4,7 +4,9 @@
 
 ![Two dozen icons of thin bronze lines on dark glass](docs/images/icons.png)
 
-- **11,482 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
+- **11,512 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
+- **Colours without codes**: the app makes a photo in the right colours, from which Theme Park makes the theme.
+- **One look**: what you change under Graphics also changes in FotoSlide and Salustua, unless you switch that off.
 - **A wallpaper that catches the light**, if you like: a bronze line that shines along with the sun and with how you hold the
   phone. For the home screen, the lock screen or both. You can also keep your own.
 - **Colour codes** for the quick panel and the keyboard.
@@ -33,7 +35,7 @@ Needs Android 14 or later. In English and Dutch. The app itself explains, step b
     adb shell "run-as io.github.jeroenzzx.luxaeris.debug sh -c 'cat > files/glyphs.txt'" < glyphs.txt
     adb shell am start -n io.github.jeroenzzx.luxaeris.debug/io.github.jeroenzzx.luxaeris.RenderIcons
     adb exec-out run-as io.github.jeroenzzx.luxaeris.debug cat files/icons.zip > icons.zip    # when logcat says done
-    python3 tools/icons.py pack icons.zip
+    python3 tools/icons.py pack icons.zip    # or add, for only a few new ones
 
 Needs the debug app and an emulator with a graphics chip. Then `./gradlew :app:assemblePreview` for the phone.
 
