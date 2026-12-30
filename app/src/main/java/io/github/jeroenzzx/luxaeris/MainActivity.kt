@@ -209,25 +209,38 @@ private fun OwnPhoto(photos: PhotoStore) {
     if (failed) Text(stringResource(R.string.photo_failed), Modifier.announced(), color = Fold.Quiet)
     if (photo == null) return
 
-    val shown by produceState(emptyList<ImageBitmap>(), photo, look) {
-        value = withContext(Dispatchers.Default) {
+    val shown by produceState<Pair<Photo, List<ImageBitmap>>?>(null, photo, look) {
+        value = photo to withContext(Dispatchers.Default) {
             val backdrop = Backdrop.of(context, photo)
             listOf(COVER, INSIDE).map { (width, height, density) ->
                 backdrop.quick(width / 3, height / 3, density / 3, look).asImageBitmap()
             }
         }
     }
+    // Contours that were not made before take a second or two.
+    val drawing = photo.contours && shown?.first.let { it == null || !it.contours || it.file != photo.file || it.detail != photo.detail }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
         listOf(COVER to R.string.photo_cover, INSIDE to R.string.photo_inside).forEachIndexed { index, (screen, about) ->
             // As wide as the screens are to each other when both are as high.
             val shape = screen.first / screen.second.toFloat()
             Box(Modifier.weight(shape).aspectRatio(shape).clip(Fold.Corner).background(Fold.Obsidian).border(1.dp, Fold.Rim, Fold.Corner)) {
-                shown.getOrNull(index)?.let { Image(it, stringResource(about), Modifier.fillMaxWidth()) }
+                shown?.second?.getOrNull(index)?.let { Image(it, stringResource(about), Modifier.fillMaxWidth()) }
             }
         }
     }
-    key(photo.file) {
-        Percent(R.string.photo_dark, photo.dark, 0..16) { photos.change(photos.photo?.copy(dark = it)) }
+    Row(Modifier.fillMaxWidth()) {
+        listOf(R.string.photo_style_photo to false, R.string.photo_style_contours to true).forEach { (title, contours) ->
+            Shape(stringResource(title), photo.contours == contours, Modifier.weight(1f)) {
+                photos.change(photos.photo?.styled(contours))
+            }
+        }
+    }
+    if (photo.contours) Note(if (drawing) R.string.photo_drawing else R.string.photo_contours_about)
+    key(photo.file, photo.contours) {
+        if (photo.contours) {
+            Rail(stringResource(R.string.photo_detail), photo.detail, DETAILS) { photos.change(photos.photo?.copy(detail = it)) }
+        }
+        Percent(R.string.photo_dark, photo.dark, if (photo.contours) 0..20 else 0..16) { photos.change(photos.photo?.copy(dark = it)) }
         Percent(R.string.photo_across, photo.across, 0..20) { photos.change(photos.photo?.copy(across = it)) }
         Percent(R.string.photo_down, photo.down, 0..20) { photos.change(photos.photo?.copy(down = it)) }
     }

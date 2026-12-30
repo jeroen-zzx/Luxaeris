@@ -31,21 +31,30 @@ import kotlin.math.exp
 import kotlin.math.sqrt
 
 /** The black with the bronze line, as [Modifier.backdrop] draws it, but on any canvas, and with an own photo if there is one. */
-class Backdrop(program: String = BACKDROP, private val photo: Photo? = null, private val picture: Bitmap? = null) {
+class Backdrop(program: String = BACKDROP, private val photo: Photo? = null, private val pictures: Pictures? = null) {
     private val shader = RuntimeShader(LIB + program)
     private val paint = Paint().apply { shader = this@Backdrop.shader }
 
-    /** The photo as a layer for the program, laid out again when the screen gets another size. */
-    private val under = picture?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
     private var laid = 0 to 0
 
+    /** Lays the photo out as a layer for the program, again when the screen gets another size. */
     private fun lay(width: Int, height: Int) {
-        if (photo == null || picture == null || under == null || laid == width to height) return
+        if (photo == null || pictures == null || laid == width to height) return
         laid = width to height
-        val fit = photo.on(width, height, picture.width, picture.height)
-        under.setLocalMatrix(Matrix().apply { setScale(fit.zoom, fit.zoom); postTranslate(fit.left, fit.top) })
-        under.filterMode = BitmapShader.FILTER_MODE_LINEAR
-        shader.setInputShader("uPhoto", under)
+        fun layer(picture: Bitmap): Pair<BitmapShader, Fit> {
+            val fit = photo.on(width, height, picture.width, picture.height)
+            return BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(Matrix().apply { setScale(fit.zoom, fit.zoom); postTranslate(fit.left, fit.top) })
+                filterMode = BitmapShader.FILTER_MODE_LINEAR
+            } to fit
+        }
+        shader.setInputShader("uPhoto", layer(pictures.photo).first)
+        pictures.lines?.let {
+            val (lines, fit) = layer(it)
+            // These are measures and not colours, so they must come through as they are.
+            shader.setInputBuffer("uLines", lines)
+            shader.setFloatUniform("uZoom", fit.zoom)
+        }
         shader.setFloatUniform("uDark", photo.dark)
         shader.setFloatUniform("uDrawn", if (photo.line) 1f else 0f)
     }
@@ -85,8 +94,8 @@ class Backdrop(program: String = BACKDROP, private val photo: Photo? = null, pri
     companion object {
         /** With the photo, or the black when there is none or it can't be read. Not on the main thread. */
         fun of(context: Context, photo: Photo?): Backdrop {
-            val picture = photo?.let { PhotoStore.load(context, it.file) } ?: return Backdrop()
-            return Backdrop(OVER_PHOTO, photo, picture)
+            val pictures = photo?.let { PhotoStore.load(context, it) } ?: return Backdrop()
+            return Backdrop(if (pictures.lines == null) OVER_PHOTO else CONTOURS, photo, pictures)
         }
     }
 }
@@ -192,6 +201,7 @@ class LightWallpaper : WallpaperService() {
             if (visible) {
                 // Whoever picks up the phone again may hold it in another way.
                 eye = Eye()
+                develop()
                 listen()
                 draw()
             } else {
@@ -304,7 +314,11 @@ class LightWallpaper : WallpaperService() {
         }
 
         override fun onSharedPreferenceChanged(changed: SharedPreferences, key: String?) {
-            if (changed === photos) return develop()
+            if (changed === photos) {
+                // While someone moves the sliders in the app, the wallpaper is out of sight and waits.
+                if (seen) develop()
+                return
+            }
             val old = look
             look = Look.from(prefs.getString("look", null))
             if (look.warmth != old.warmth) notifyColorsChanged()

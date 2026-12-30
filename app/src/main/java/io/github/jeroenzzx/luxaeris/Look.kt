@@ -205,7 +205,7 @@ private fun colourName(warmth: Float): String {
 
 /** One of the shapes of the line, with the bronze mark under the one that is chosen. */
 @Composable
-private fun Shape(title: String, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) = Column(
+internal fun Shape(title: String, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) = Column(
     modifier.ring().clip(Fold.Corner).selectable(chosen, role = Role.RadioButton, onClick = onClick).heightIn(min = 48.dp),
     Arrangement.Center, Alignment.CenterHorizontally,
 ) {

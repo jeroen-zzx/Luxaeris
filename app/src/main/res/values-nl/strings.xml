@@ -75,4 +75,9 @@
     <string name="photo_down">Schuiven omhoog en omlaag</string>
     <string name="photo_line">Bronzen lijn over de foto</string>
     <string name="photo_remove">Zonder foto</string>
+    <string name="photo_style_photo">Foto</string>
+    <string name="photo_style_contours">Contouren</string>
+    <string name="photo_contours_about">De vormen in je foto worden bronzen lijnen die het licht vangen.</string>
+    <string name="photo_detail">Detail</string>
+    <string name="photo_drawing">De contouren worden getekend…</string>
 </resources>

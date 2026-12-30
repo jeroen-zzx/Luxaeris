@@ -6,7 +6,7 @@
 
 - **11,512 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
 - **Colours without codes**: the app makes a photo in the right colours, from which Theme Park makes the theme.
-- **Your own photo** under the light: a band of light slides over it as you tilt the phone. It stays inside the app.
+- **Your own photo** under the light: a band of light slides over it as you tilt the phone. Or turn the contours in it into bronze lines, along which the light runs. It stays inside the app.
 - **One look**: what you change under Graphics also changes in FotoSlide and Salustua, unless you switch that off.
 - **A wallpaper that catches the light**, if you like: a bronze line that shines along with the sun and with how you hold the
   phone. For the home screen, the lock screen or both. You can also keep your own.

@@ -76,4 +76,9 @@
     <string name="photo_down">Move up and down</string>
     <string name="photo_line">Bronze line over the photo</string>
     <string name="photo_remove">Without a photo</string>
+    <string name="photo_style_photo">Photo</string>
+    <string name="photo_style_contours">Contours</string>
+    <string name="photo_contours_about">The shapes in your photo become bronze lines that catch the light.</string>
+    <string name="photo_detail">Detail</string>
+    <string name="photo_drawing">The contours are being drawn…</string>
 </resources>
