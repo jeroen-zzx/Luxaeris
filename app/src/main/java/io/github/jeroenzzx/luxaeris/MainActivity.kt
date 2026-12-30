@@ -1,10 +1,8 @@
 package io.github.jeroenzzx.luxaeris
 
-import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -14,18 +12,21 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.SystemBarStyle
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -48,15 +49,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,10 +71,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -146,22 +153,16 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
     Panel(stringResource(R.string.step_wallpaper)) {
         Note(R.string.step_wallpaper_about)
         OwnPhoto(photos)
-        SecondaryButton(stringResource(R.string.step_wallpaper_set), {
-            context.open(
-                Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-                    .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(context, LightWallpaper::class.java)),
-                Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER),
-            )
-        }, Modifier.fillMaxWidth())
+        PutOnScreens(photos.photo)
         Hairline()
         Note(R.string.step_still_about)
-        SecondaryButton(stringResource(R.string.step_still_save), {
+        QuietButton(stringResource(R.string.step_still_save), {
             scope.launch {
                 saved = withContext(Dispatchers.Default) {
                     if (context.saveStills(looks.look, photos.photo)) R.string.step_still_done else R.string.step_still_failed
                 }
             }
-        }, Modifier.fillMaxWidth())
+        })
         saved?.let { Text(stringResource(it), Modifier.announced(), style = MaterialTheme.typography.bodySmall, color = Fold.Quiet) }
     }
     Panel(stringResource(R.string.step_other)) {
@@ -195,9 +196,10 @@ private fun OwnPhoto(photos: PhotoStore) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { from ->
         if (from != null) scope.launch {
             val file = withContext(Dispatchers.IO) { photos.bring(from) }
+            val spot = if (file != null && photos.photo?.spot != null) withContext(Dispatchers.Default) { photos.spot(file) } else null
             failed = file == null
             if (file != null) {
-                photos.change(photos.photo?.copy(file = file, across = 0.5f, down = 0.5f) ?: Photo(file))
+                photos.change(photos.photo?.copy(file = file, across = 0.5f, down = 0.5f, spot = spot) ?: Photo(file))
                 withContext(Dispatchers.IO) { photos.tidy() }
             }
         }
@@ -209,22 +211,26 @@ private fun OwnPhoto(photos: PhotoStore) {
     if (failed) Text(stringResource(R.string.photo_failed), Modifier.announced(), color = Fold.Quiet)
     if (photo == null) return
 
-    val shown by produceState<Pair<Photo, List<ImageBitmap>>?>(null, photo, look) {
-        value = photo to withContext(Dispatchers.Default) {
+    val shown by produceState<Preview?>(null, photo, look) {
+        value = withContext(Dispatchers.Default) {
             val backdrop = Backdrop.of(context, photo)
-            listOf(COVER, INSIDE).map { (width, height, density) ->
+            Preview(photo, backdrop.size, listOf(COVER, INSIDE).map { (width, height, density) ->
                 backdrop.quick(width / 3, height / 3, density / 3, look).asImageBitmap()
-            }
+            })
         }
     }
     // Contours that were not made before take a second or two.
-    val drawing = photo.contours && shown?.first.let { it == null || !it.contours || it.file != photo.file || it.detail != photo.detail }
+    val drawing = photo.contours && shown?.photo.let { it == null || !it.contours || it.file != photo.file || it.detail != photo.detail }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
         listOf(COVER to R.string.photo_cover, INSIDE to R.string.photo_inside).forEachIndexed { index, (screen, about) ->
             // As wide as the screens are to each other when both are as high.
             val shape = screen.first / screen.second.toFloat()
             Box(Modifier.weight(shape).aspectRatio(shape).clip(Fold.Corner).background(Fold.Obsidian).border(1.dp, Fold.Rim, Fold.Corner)) {
-                shown?.second?.getOrNull(index)?.let { Image(it, stringResource(about), Modifier.fillMaxWidth()) }
+                shown?.pictures?.getOrNull(index)?.let { Image(it, stringResource(about), Modifier.fillMaxWidth()) }
+                val size = shown?.size
+                if (photo.contours && photo.spot != null && size != null) SpotOver(photo, size) { across, down ->
+                    photos.change(photos.photo?.run { copy(spot = spot?.copy(across = across, down = down)) })
+                }
             }
         }
     }
@@ -238,7 +244,29 @@ private fun OwnPhoto(photos: PhotoStore) {
     if (photo.contours) Note(if (drawing) R.string.photo_drawing else R.string.photo_contours_about)
     key(photo.file, photo.contours) {
         if (photo.contours) {
+            Percent(R.string.photo_sharp, photo.sharp, 0..20) { photos.change(photos.photo?.copy(sharp = it)) }
             Rail(stringResource(R.string.photo_detail), photo.detail, DETAILS) { photos.change(photos.photo?.copy(detail = it)) }
+            Row(Modifier.fillMaxWidth()) {
+                Shape(stringResource(R.string.photo_everywhere), photo.spot == null, Modifier.weight(1f)) {
+                    photos.change(photos.photo?.copy(spot = null))
+                }
+                Shape(stringResource(R.string.photo_spot), photo.spot != null, Modifier.weight(1f)) {
+                    if (photo.spot == null) scope.launch {
+                        val spot = withContext(Dispatchers.Default) { photos.spot(photo.file) }
+                        // Another photo may have come in the meantime.
+                        photos.photo?.let { if (it.file == photo.file) photos.change(it.copy(spot = spot)) }
+                    }
+                }
+            }
+            photo.spot?.let { spot ->
+                Note(R.string.photo_spot_about)
+                key(spot.across, spot.down) {
+                    Percent(R.string.photo_spot_size, spot.size, 2..30) {
+                        photos.change(photos.photo?.run { copy(spot = this.spot?.copy(size = it)) })
+                    }
+                }
+                Percent(R.string.photo_around, photo.around, 0..20) { photos.change(photos.photo?.copy(around = it)) }
+            }
         }
         Percent(R.string.photo_dark, photo.dark, if (photo.contours) 0..20 else 0..16) { photos.change(photos.photo?.copy(dark = it)) }
         Percent(R.string.photo_across, photo.across, 0..20) { photos.change(photos.photo?.copy(across = it)) }
@@ -250,6 +278,32 @@ private fun OwnPhoto(photos: PhotoStore) {
         scope.launch(Dispatchers.IO) { photos.tidy() }
     })
     Hairline()
+}
+
+/** The two screens with a [photo] on them, which is [size] large. */
+private class Preview(val photo: Photo, val size: Pair<Int, Int>?, val pictures: List<ImageBitmap>)
+
+/** Shows on an example where the lines gather. A tap brings them there. */
+@Composable
+private fun BoxScope.SpotOver(photo: Photo, size: Pair<Int, Int>, onMove: (Float, Float) -> Unit) {
+    val (across, down) = size
+    val move by rememberUpdatedState(onMove)
+    Canvas(Modifier.matchParentSize().pointerInput(photo.file, photo.across, photo.down, size) {
+        detectTapGestures {
+            val (x, y) = photo.under(it.x, it.y, this.size.width, this.size.height, across, down)
+            move(x, y)
+        }
+    }) {
+        val spot = photo.spot ?: return@Canvas
+        val fit = photo.on(this.size.width.toInt(), this.size.height.toInt(), across, down)
+        val (wide, high) = spot.reach(across, down)
+        drawOval(
+            Fold.Sand.copy(alpha = 0.55f),
+            Offset(fit.left + (spot.across * across - wide) * fit.zoom, fit.top + (spot.down * down - high) * fit.zoom),
+            Size(2 * wide * fit.zoom, 2 * high * fit.zoom),
+            style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
+        )
+    }
 }
 
 /** A slider in steps of five percent. */
@@ -293,7 +347,7 @@ private fun Example() = Column(
 }
 
 @Composable
-private fun Note(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = Fold.Quiet)
+internal fun Note(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = Fold.Quiet)
 
 /** A colour with its code. A tap copies the code, to paste it in the app of Samsung. */
 @Composable
@@ -315,7 +369,7 @@ private fun Swatch(title: Int, colour: Color) {
 }
 
 /** Opens the first of [ways] that this phone knows. */
-private fun Context.open(vararg ways: Intent?) {
+internal fun Context.open(vararg ways: Intent?) {
     for (way in ways) {
         try {
             startActivity(way ?: continue)

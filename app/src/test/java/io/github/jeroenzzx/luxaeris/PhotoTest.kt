@@ -29,4 +29,32 @@ class PhotoTest {
         assertEquals(800 to 600, keptSize(800, 600))
         assertEquals(5040 to 504, keptSize(20000, 2000))
     }
+
+    @Test
+    fun `a tap on the screen comes out at the same place in the photo`() {
+        for ((width, height) in screens) for ((w, h) in sizes) {
+            val photo = Photo("x", across = 0.3f, down = 0.8f)
+            val fit = photo.on(width, height, w, h)
+            val (across, down) = photo.under(width * 0.4f, height * 0.6f, width, height, w, h)
+            assertEquals(width * 0.4f, fit.left + across * w * fit.zoom, 0.5f)
+            assertEquals(height * 0.6f, fit.top + down * h * fit.zoom, 0.5f)
+        }
+    }
+
+    @Test
+    fun `the spot goes around the face and stays within bounds`() {
+        val spot = spotAround(400f, 300f, 60f, 800, 1200)
+        val (wide, high) = spot.reach(800, 1200)
+        assertTrue(spot.down * 1200 - high < 300 - 2 * 60 && wide > 2 * 60)
+        for (eyes in listOf(1f, 5000f)) assertTrue(spotAround(799f, 1199f, eyes, 800, 1200).run { size in SPOTS && across <= 1f && down <= 1f })
+    }
+
+    @Test
+    fun `only the screen that was not asked for is pointed out`() {
+        val both = OnScreens(Shown.MOVING, Shown.MOVING)
+        assertEquals(Where.LOCK, both.unasked(Where.HOME))
+        assertEquals(Where.HOME, both.unasked(Where.LOCK))
+        assertEquals(null, both.unasked(Where.BOTH))
+        assertEquals(null, OnScreens(Shown.MOVING, Shown.STILL).unasked(Where.HOME))
+    }
 }

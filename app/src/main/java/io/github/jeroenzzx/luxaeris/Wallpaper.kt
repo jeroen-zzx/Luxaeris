@@ -37,6 +37,9 @@ class Backdrop(program: String = BACKDROP, private val photo: Photo? = null, pri
 
     private var laid = 0 to 0
 
+    /** The width and the height of the photo as it is drawn. */
+    val size = pictures?.photo?.let { it.width to it.height }
+
     /** Lays the photo out as a layer for the program, again when the screen gets another size. */
     private fun lay(width: Int, height: Int) {
         if (photo == null || pictures == null || laid == width to height) return
@@ -48,12 +51,22 @@ class Backdrop(program: String = BACKDROP, private val photo: Photo? = null, pri
                 filterMode = BitmapShader.FILTER_MODE_LINEAR
             } to fit
         }
-        shader.setInputShader("uPhoto", layer(pictures.photo).first)
+        val (ground, on) = layer(pictures.photo)
+        shader.setInputShader("uPhoto", ground)
         pictures.lines?.let {
             val (lines, fit) = layer(it)
             // These are measures and not colours, so they must come through as they are.
             shader.setInputBuffer("uLines", lines)
             shader.setFloatUniform("uZoom", fit.zoom)
+            shader.setInputShader("uFine", pictures.fine?.let { fine -> layer(fine).first } ?: ground)
+            shader.setFloatUniform("uSharp", if (pictures.fine == null) 0f else photo.sharp)
+            val spot = photo.spot ?: Spot()
+            val (wide, high) = spot.reach(pictures.photo.width, pictures.photo.height)
+            shader.setFloatUniform(
+                "uSpot", on.left + spot.across * pictures.photo.width * on.zoom, on.top + spot.down * pictures.photo.height * on.zoom,
+                wide * on.zoom, high * on.zoom,
+            )
+            shader.setFloatUniform("uAround", if (photo.spot == null) 1f else photo.around)
         }
         shader.setFloatUniform("uDark", photo.dark)
         shader.setFloatUniform("uDrawn", if (photo.line) 1f else 0f)

@@ -6,12 +6,14 @@
 
 - **11,512 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
 - **Colours without codes**: the app makes a photo in the right colours, from which Theme Park makes the theme.
-- **Your own photo** under the light: a band of light slides over it as you tilt the phone. Or turn the contours in it into bronze lines, along which the light runs. It stays inside the app.
+- **Your own photo** under the light: a band of light slides over it as you tilt the phone. Or turn the contours in it into bronze lines, along which the light runs: everywhere, or
+  around one person, with the photo itself as sharp or as soft as you like. It stays inside the app.
 - **One look**: what you change under Graphics also changes in FotoSlide and Salustua, unless you switch that off.
 - **A wallpaper that catches the light**, if you like: a bronze line that shines along with the sun and with how you hold the
-  phone. For the home screen, the lock screen or both. You can also keep your own.
+  phone. For the home screen, the lock screen or both, and the app shows what each of them has. Android only lets its own
+  window set a moving one; a still one goes straight to the screen you choose. You can also keep your own.
 - **Colour codes** for the quick panel and the keyboard.
-- **No permissions**, no account, no internet. The place of the sun follows from your time zone.
+- **Nothing to allow**, no account, no internet. Its one permission, to set a wallpaper, Android gives without asking. The place of the sun follows from your time zone.
 
 Made for a Galaxy Z Fold 7 with Samsung's own Theme Park, folded and unfolded. The icons are also offered to other launchers
 that take icon packs. Early days: tried in an emulator, not yet proven on every phone.
@@ -26,7 +28,9 @@ Needs Android 14 or later. In English and Dutch. The app itself explains, step b
 ## How it is made
 
 - `Fold.kt`, `Look.kt`, `Materials.kt`: from Salustua. The shaders and the light are the same letter for letter.
-- `Wallpaper.kt`: the bronze line as a wallpaper, lit by the sun and the rotation sensor. Asks for no permissions.
+- `Wallpaper.kt`: the bronze line as a wallpaper, lit by the sun and the rotation sensor.
+- `Photo.kt`, `Contours.kt`: the own photo, and the lines in it. A face is found with the detector in Android itself.
+- `Screens.kt`: what goes on the home and the lock screen, and what came of it.
 - `RenderIcons.kt` (debug only): draws the icons on the graphics chip with the same shader library.
 - `tools/icons.py`: line drawings to sharp corners, and which app gets which icon.
 

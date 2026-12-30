@@ -4,6 +4,9 @@
 
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
+    <!-- To put a picture on the home or the lock screen. Android gives this without asking. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
     <!-- To see for which apps on the phone an icon is still missing, and to open Theme Park. -->
     <queries>
         <intent>
