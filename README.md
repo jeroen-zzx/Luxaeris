@@ -12,7 +12,7 @@
   by itself, on the phone, without internet.
 - **The night as you like it**: dimmed, candlelight, black and white, only the bronze, almost dark or black. From sunset to
   sunrise, or between hours you set.
-- **One look**: what you change under Graphics also changes in FotoSlide and Salustua, unless you switch that off.
+- **One look**: what you change under Graphics also changes in FotoSlide, Salustua and Libratua, unless you switch that off.
 - **A wallpaper that catches the light**, if you like: a bronze line that shines along with the sun and with how you hold the
   phone. For the home screen, the lock screen or both, and the app shows what each of them has. Android only lets its own
   window set a moving one; a still one goes straight to the screen you choose. You can also keep your own.

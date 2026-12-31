@@ -17,6 +17,8 @@
         <package android:name="io.github.jeroenzzx.fotoslide.debug" />
         <package android:name="io.github.jeroenzzx.salustua" />
         <package android:name="io.github.jeroenzzx.salustua.debug" />
+        <package android:name="io.github.jeroenzzx.libratua" />
+        <package android:name="io.github.jeroenzzx.libratua.debug" />
     </queries>
 
     <application
