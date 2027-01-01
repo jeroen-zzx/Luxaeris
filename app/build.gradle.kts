@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.jeroenzzx.luxaeris"
         minSdk = 34
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.8.1"
+        versionCode = 12
+        versionName = "0.8.2"
         // The part that runs the model comes for four kinds of chips. Phones with Android 14 have this one.
         ndk { abiFilters += "arm64-v8a" }
     }
