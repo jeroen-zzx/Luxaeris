@@ -11,6 +11,8 @@ import io, math, re, sys, zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import signs
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "third_party/lawnicons/bron.zip"
 RES = ROOT / "app/src/main/res"
@@ -383,6 +385,8 @@ def glyphs(target):
                 wrong.append(f"{stem}: {e}")
     for name, paths in OWN.items():
         lines.append(name + "\t" + "|".join(strict(f"S;12;r;1 0 0 1 0 0;{path(p)}") for p in paths))
+    for name, paths in signs.drawn()[1].items():
+        lines.append(name + "\t" + "|".join(strict(f"S;{wide};r;1 0 0 1 0 0;{path(p)}") for wide, p in paths))
     Path(target).write_text("\n".join(lines) + "\n")
     print(len(lines), "glyphs,", corners, "corners made sharp,", len(wrong), "left out")
     print("\n".join(wrong[:20]))
@@ -424,6 +428,13 @@ def pack(rendered, afresh=True):
                 drawable = "own_calendar"
             if drawable in drawn:
                 given.setdefault(component, drawable)
+    # Without a known start screen the usual name is the best guess, and the app itself goes by the package.
+    there = {component.partition("{")[2].partition("/")[0] for component in given}
+    for app, drawable in signs.drawn()[0].items():
+        if drawable not in drawn:
+            raise ValueError(f"{app}: no picture {drawable}")
+        if app not in there:
+            given[f"ComponentInfo{{{app}/{app}.MainActivity}}"] = drawable
     text = ['<?xml version="1.0" encoding="utf-8"?>', "<resources>", '<iconback img1="fold_back" />', '<scale factor="0.62" />']
     text += [f'<calendar component="{c}" prefix="fold_{p}" />' for c, p in days]
     text += [f'<item component="{c}" drawable="fold_{d}" />' for c, d in sorted(given.items())]

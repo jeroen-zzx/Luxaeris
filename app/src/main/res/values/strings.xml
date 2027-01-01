@@ -31,6 +31,7 @@
     <string name="icons_count">%1$d of your %2$d apps have an icon</string>
     <string name="icons_missing">Still without an icon</string>
     <string name="icons_missing_about">These keep their own icon. Share the list to have them drawn too.</string>
+    <string name="icons_renamed_about">These only have their icon in Luxaeris Colour, because their start screen has another name than the usual pack expects. Make that pack again, or share the list.</string>
     <string name="icons_share">Share the list</string>
     <string name="icons_source">Lines after Lawnicons, Apache License 2.0. Logos belong to their owners.</string>
     <string name="light_power">The shine keeps still, because the phone is saving power.</string>

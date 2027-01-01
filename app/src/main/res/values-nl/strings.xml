@@ -30,6 +30,7 @@
     <string name="icons_count">%1$d van je %2$d apps hebben een icoon</string>
     <string name="icons_missing">Nog zonder icoon</string>
     <string name="icons_missing_about">Deze houden hun eigen icoon. Deel de lijst om ze ook te laten tekenen.</string>
+    <string name="icons_renamed_about">Deze hebben hun icoon alleen in Luxaeris Kleur, omdat hun startscherm anders heet dan het gewone pakket verwacht. Maak dat pakket opnieuw, of deel de lijst.</string>
     <string name="icons_share">Lijst delen</string>
     <string name="icons_source">Lijnen naar Lawnicons, Apache-licentie 2.0. Logo’s zijn van hun eigenaars.</string>
     <string name="light_power">De glans staat stil, omdat je telefoon energie bespaart.</string>

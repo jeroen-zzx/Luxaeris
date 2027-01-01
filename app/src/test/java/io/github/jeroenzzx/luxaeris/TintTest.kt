@@ -44,4 +44,12 @@ class TintTest {
         assertEquals(3, tint.turned(0).main)
         assertEquals(0, Tint(corners = 1).main)
     }
+
+    @Test
+    fun `an app with a new start screen keeps the icon that most of its others have`() {
+        assertEquals("claude", usual(listOf("claude")))
+        assertEquals("mail", usual(listOf("mail", "notes", "mail")))
+        assertEquals(null, usual(listOf("phone", "contacts")))
+        assertEquals(null, usual(emptyList()))
+    }
 }

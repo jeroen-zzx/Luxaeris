@@ -447,9 +447,13 @@ private fun Context.savePicture(name: String, picture: Bitmap): Boolean {
 
 /**
  * An app on this phone. [icon] is its picture in this pack, or 0, and [glyph] the name of its lines. With [days] in front
- * of the day of the month it is the name of the lines for that day.
+ * of the day of the month it is the name of the lines for that day. Launchers only find an icon that is there for [exact]ly
+ * this start screen; the pack made on the phone has the right one in any case.
  */
-class Installed(val name: String, val component: String, val icon: Int, val glyph: String? = null, val days: String? = null)
+class Installed(val name: String, val component: String, val icon: Int, val glyph: String? = null, val days: String? = null, val exact: Boolean = true)
+
+/** The icon for an app of which the start screen has another name than the pack knows: the one that most of its others have. */
+fun usual(icons: List<String>): String? = icons.groupingBy { it }.eachCount().maxByOrNull { it.value }?.takeIf { it.value * 2 > icons.size }?.key
 
 @Composable
 private fun IconPage() = Page(stringResource(R.string.tab_icons), widest = 760.dp) {
@@ -478,12 +482,19 @@ private fun IconPage() = Page(stringResource(R.string.tab_icons), widest = 760.d
             }
         }
     }
-    if (missing.isNotEmpty()) {
+    val renamed = drawn.filter { !it.exact }
+    if (missing.isNotEmpty() || renamed.isNotEmpty()) {
         Panel(stringResource(R.string.icons_missing)) {
-            Note(R.string.icons_missing_about)
-            Text(missing.joinToString { it.name })
+            if (missing.isNotEmpty()) {
+                Note(R.string.icons_missing_about)
+                Text(missing.joinToString { it.name })
+            }
+            if (renamed.isNotEmpty()) {
+                Note(R.string.icons_renamed_about)
+                Text(renamed.joinToString { it.name })
+            }
             SecondaryButton(stringResource(R.string.icons_share), {
-                val list = missing.joinToString("\n") { "${it.name}: ${it.component}" }
+                val list = (missing + renamed).joinToString("\n") { "${it.name}: ${it.component}" }
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, list), null))
             }, Modifier.fillMaxWidth())
         }
@@ -494,18 +505,24 @@ private fun IconPage() = Page(stringResource(R.string.tab_icons), widest = 760.d
 private fun Context.installed(): List<Installed> {
     val apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
     val wanted = apps.associateBy { "ComponentInfo{${it.activityInfo.packageName}/${it.activityInfo.name}}" }
+    val packages = apps.groupBy({ it.activityInfo.packageName }, { mutableListOf<String>() }).mapValues { it.value.first() }
     val icons = HashMap<String, String>()
     val days = HashMap<String, String>()
     resources.getXml(R.xml.appfilter).use { xml ->
         while (xml.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
             if (xml.eventType != org.xmlpull.v1.XmlPullParser.START_TAG || xml.name !in listOf("item", "calendar")) continue
             val component = xml.getAttributeValue(null, "component")
+            if (xml.name == "item") packages[component?.substringAfter('{')?.substringBefore('/')]?.add(xml.getAttributeValue(null, "drawable"))
             if (component !in wanted) continue
             if (xml.name == "item") icons[component] = xml.getAttributeValue(null, "drawable") else days[component] = xml.getAttributeValue(null, "prefix")
         }
     }
     return wanted.map { (component, app) ->
-        val icon = icons[component]?.let { resources.getIdentifier(it, "drawable", packageName) } ?: 0
-        Installed(app.loadLabel(packageManager).toString(), component.removeSurrounding("ComponentInfo{", "}"), icon, icons[component]?.removePrefix("fold_"), days[component]?.removePrefix("fold_"))
+        val drawable = icons[component] ?: usual(packages.getValue(app.activityInfo.packageName))
+        val icon = drawable?.let { resources.getIdentifier(it, "drawable", packageName) } ?: 0
+        Installed(
+            app.loadLabel(packageManager).toString(), component.removeSurrounding("ComponentInfo{", "}"), icon, drawable?.removePrefix("fold_"),
+            days[component]?.removePrefix("fold_"), component in icons || component in days,
+        )
     }.sortedBy { it.name.lowercase() }
 }

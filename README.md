@@ -4,7 +4,7 @@
 
 ![Two dozen icons of thin bronze lines on dark glass](docs/images/icons.png)
 
-- **11,513 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
+- **11,771 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
 - **Colours without codes**: the app makes a photo in the right colours, from which Theme Park makes the theme.
 - **Your own photo** under the light: a band of light slides over it as you tilt the phone. Or turn the contours in it into bronze lines, along which the light runs: everywhere, on
   the person in it or around one spot, with the photo itself as sharp or as soft as you like. It stays inside the app.
@@ -50,6 +50,7 @@ Needs Android 14 or later. In English and Dutch. The app itself explains, step b
 - `RenderIcons.kt` (debug only): draws the icons that come with the app.
 - `tools/pack.py`: the empty icon pack that the app fills in.
 - `tools/icons.py`: line drawings to sharp corners, and which app gets which icon.
+- `tools/signs.py`: symbols of our own for popular apps that have no drawing in Lawnicons.
 
 ## Making the icons again
 
