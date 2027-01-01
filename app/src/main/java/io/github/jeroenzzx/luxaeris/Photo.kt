@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
+import java.io.IOException
 import java.lang.ref.WeakReference
 import kotlin.math.max
 import kotlin.math.min
@@ -108,9 +109,9 @@ class PhotoStore(private val context: Context) {
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
         val name = "photo-${System.currentTimeMillis()}.jpg"
-        val written = File(folder(context), name).outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+        picture.into(File(folder(context), name), Bitmap.CompressFormat.JPEG, 94)
         picture.recycle()
-        name.takeIf { written }
+        name
     }.getOrNull()
 
     /** The spot around the clearest face in [file], or in the middle if there is none to be found. Not on the main thread. */
@@ -204,12 +205,16 @@ class PhotoStore(private val context: Context) {
 
         private fun Bitmap.all() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
 
+        /** Only done when it is really in the storage, so that a phone that goes out right after it has the whole file. */
+        private fun Bitmap.into(file: File, format: Bitmap.CompressFormat, quality: Int) = file.outputStream().use {
+            check(compress(format, quality, it))
+            it.fd.sync()
+        }
+
         /** Keeps a picture under another name first: half a file must never pass for a whole one. */
         private fun keep(file: File, colours: IntArray, width: Int, height: Int) {
             val making = File(file.path + ".part")
-            making.outputStream().use {
-                check(Bitmap.createBitmap(colours, width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it))
-            }
+            Bitmap.createBitmap(colours, width, height, Bitmap.Config.ARGB_8888).into(making, Bitmap.CompressFormat.PNG, 100)
             check(making.renameTo(file))
         }
 
@@ -217,10 +222,12 @@ class PhotoStore(private val context: Context) {
         private fun cut(context: Context, folder: File, photo: Photo): Cut? {
             val mask = File(folder, "${photo.file}-mask.png")
             val behind = File(folder, "${photo.file}-behind.png")
-            if (!mask.exists()) {
+            return kept(listOf(mask), {
                 val picture = small(folder, photo)
                 val pixels = picture.all()
                 val found = PeopleFinder(context).use { it.find(pixels, picture.width, picture.height) }
+                // Contours from a time without this mask know nothing of the person.
+                folder.listFiles().orEmpty().filter { it.name.startsWith(photo.file) && "-cut-" in it.name }.forEach { it.delete() }
                 if (found == null) {
                     keep(mask, intArrayOf(0xFF000000.toInt()), 1, 1)
                 } else {
@@ -228,25 +235,40 @@ class PhotoStore(private val context: Context) {
                     keep(behind, cutout.behind, cutout.behindWidth, cutout.behindHeight)
                     keep(mask, cutout.mask, picture.width, picture.height)
                 }
-            }
-            return read(mask).takeIf { it.width > 1 }?.let { Cut(it, read(behind)) }
+            }) { read(mask).takeIf { it.width > 1 }?.let { Cut(it, read(behind)) } }
         }
 
         /** The contours are worked out once and then kept, so that the wallpaper has them at once after a restart. */
         private fun contours(folder: File, photo: Photo, name: String, fine: Boolean, cut: Cut?): Pictures {
             val flat = File(folder, "$name-flat.png")
             val lines = File(folder, "$name-lines.png")
-            if (!flat.exists() || !lines.exists()) {
+            val (under, drawn) = kept(listOf(flat, lines), {
                 val picture = small(folder, photo)
                 val (width, height) = picture.width to picture.height
                 val person = cut?.mask?.copy(Bitmap.Config.ARGB_8888, false)?.all()?.takeIf { it.size == width * height }
                 val drawing = draw(picture.all(), width, height, photo.detail, person?.let { mask -> FloatArray(mask.size) { (mask[it] shr 16 and 255) / 255f } })
                 keep(flat, drawing.flat, width, height)
                 keep(lines, drawing.lines, width, height)
-            }
-            return Pictures(read(flat), read(lines), if (fine) read(File(folder, photo.file)) else null, cut)
+            }) { read(flat) to read(lines) }
+            return Pictures(under, drawn, if (fine) read(File(folder, photo.file)) else null, cut)
         }
     }
+}
+
+/**
+ * What [read] makes of the [files], after [make] has made them if they are not there. A file that is there can still be
+ * empty or half, when the phone went out at the wrong moment. Then they are made once more.
+ */
+fun <T> kept(files: List<File>, make: () -> Unit, read: () -> T): T {
+    if (files.all(File::exists)) {
+        try {
+            return read()
+        } catch (_: IOException) {
+            // Broken, so as good as not there.
+        }
+    }
+    make()
+    return read()
 }
 
 /** The own photo of one screen. */

@@ -3,6 +3,8 @@ package io.github.jeroenzzx.luxaeris
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.io.IOException
 
 class PhotoTest {
     private val screens = listOf(1080 to 2520, 1968 to 2184, 2520 to 1080)
@@ -65,5 +67,32 @@ class PhotoTest {
             assertEquals(true, onLock(forHome = false, forLock = true, locked))
             assertEquals(false, onLock(forHome = true, forLock = false, locked))
         }
+    }
+
+    /** How often the file is made when [before] is what is in it, or null if it is not there. */
+    private fun made(before: String?, after: String = "whole"): Int {
+        val file = File.createTempFile("kept", null)
+        var times = 0
+        try {
+            if (before == null) file.delete() else file.writeText(before)
+            val got = kept(listOf(file), { times++; file.writeText(after) }) { file.readText().also { if (it != "whole") throw IOException(it) } }
+            assertEquals("whole", got)
+        } finally {
+            file.delete()
+        }
+        return times
+    }
+
+    @Test
+    fun `a kept picture is made when it is missing or broken, and otherwise left alone`() {
+        assertEquals(0, made("whole"))
+        assertEquals(1, made(null))
+        assertEquals(1, made(""))
+        assertEquals(1, made("who"))
+    }
+
+    @Test(expected = IOException::class)
+    fun `a picture that stays broken is not made over and over`() {
+        made("", after = "")
     }
 }
