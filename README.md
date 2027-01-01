@@ -13,13 +13,18 @@
 - **The night as you like it**: dimmed, candlelight, black and white, only the bronze, almost dark or black. From sunset to
   sunrise, or between hours you set.
 - **One look**: what you change under Graphics also changes in FotoSlide, Salustua and Libratua, unless you switch that off.
+- **The own colours of each app**, if you like, as light through the glass: from one or more corners, from the centre, as a
+  sheen, along the edge or in the bronze, as strong as you want, in all colours or only the main one. Luxaeris then makes a
+  second icon pack on the phone itself, for the apps that are on it.
 - **A wallpaper that catches the light**, if you like: a bronze line that shines along with the sun and with how you hold the
   phone. For the home screen, the lock screen or both, and the app shows what each of them has. Android only lets its own
   window set a moving one; a still one goes straight to the screen you choose. You can also keep your own.
 - **An image of its own for each screen**, also on phones that only put a moving wallpaper on both: the wallpaper itself sees
   whether the phone is locked and shows what belongs there.
 - **Colour codes** for the quick panel and the keyboard.
-- **Nothing to allow**, no account, no internet. Its one permission, to set a wallpaper, Android gives without asking. The place of the sun follows from your time zone.
+- **No account, no internet.** To set a wallpaper is allowed without asking. Only for an icon pack with your own choice of
+  colours does Android ask whether Luxaeris may install apps, and then each time whether that pack may be installed.
+  The place of the sun follows from your time zone.
 
 Made for a Galaxy Z Fold 7 with Samsung's own Theme Park, folded and unfolded. The icons are also offered to other launchers
 that take icon packs. Early days: tried in an emulator, not yet proven on every phone.
@@ -39,13 +44,16 @@ Needs Android 14 or later. In English and Dutch. The app itself explains, step b
 - `Cutout.kt`: finds the person in a photo with MODNet, and makes up what is behind.
 - `Night.kt`: what the wallpaper becomes at night, and when.
 - `Screens.kt`: what goes on the home and the lock screen, and what came of it.
-- `RenderIcons.kt` (debug only): draws the icons on the graphics chip with the same shader library.
+- `Glyphs.kt`: draws the icons on the graphics chip with the same shader library, with or without the colours of the app.
+- `Pack.kt`, `Apk.kt`, `Colours.kt`: make, sign and install an icon pack on the phone. It holds only pictures, no code. The
+  key for it stays in the Android Keystore of the phone.
+- `RenderIcons.kt` (debug only): draws the icons that come with the app.
+- `tools/pack.py`: the empty icon pack that the app fills in.
 - `tools/icons.py`: line drawings to sharp corners, and which app gets which icon.
 
 ## Making the icons again
 
-    python3 tools/icons.py glyphs glyphs.txt
-    adb shell "run-as io.github.jeroenzzx.luxaeris.debug sh -c 'cat > files/glyphs.txt'" < glyphs.txt
+    python3 tools/icons.py glyphs app/src/main/assets/glyphs.txt    # and install the debug app
     adb shell am start -n io.github.jeroenzzx.luxaeris.debug/io.github.jeroenzzx.luxaeris.RenderIcons
     adb exec-out run-as io.github.jeroenzzx.luxaeris.debug cat files/icons.zip > icons.zip    # when logcat says done
     python3 tools/icons.py pack icons.zip    # or add, for only a few new ones

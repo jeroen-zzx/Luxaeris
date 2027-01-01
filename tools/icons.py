@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Makes the icon pack.
 
-  icons.py glyphs OUT.txt      the lines of every icon, for the renderer in the debug app
+  icons.py glyphs OUT.txt      the lines of every icon, in app/src/main/assets/glyphs.txt
   icons.py add SOME.zip        the same as pack, but keeps the pictures that are there
   icons.py pack RENDERED.zip   puts the rendered pictures in the app and writes which app gets which
 
-The pictures are drawn by the debug app (RenderIcons.kt) with the same programs as the apps use. See README.md.
+The pictures are drawn by the debug app (RenderIcons.kt, Glyphs.kt) with the same programs as the apps use. See README.md.
 """
 import io, math, re, sys, zipfile
 import xml.etree.ElementTree as ET

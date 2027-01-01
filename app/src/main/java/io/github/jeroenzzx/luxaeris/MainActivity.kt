@@ -120,11 +120,6 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
     var failed by remember { mutableStateOf(false) }
     var codes by rememberSaveable { mutableStateOf(false) }
 
-    fun openThemePark() = context.open(
-        context.packageManager.getLaunchIntentForPackage(THEME_PARK),
-        Intent(Intent.ACTION_VIEW, Uri.parse("samsungapps://ProductDetail/$THEME_PARK")),
-    )
-
     Panel(stringResource(R.string.step_colours)) {
         Note(R.string.step_colours_about)
         PrimaryButton(stringResource(R.string.step_colours_go), {
@@ -133,7 +128,7 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
                     val (width, height, density) = COVER
                     context.savePicture("Luxaeris-kleuren", Backdrop(SHEET).still(width, height, density, looks.look))
                 }
-                if (!failed) openThemePark()
+                if (!failed) context.openThemePark()
             }
         }, Modifier.fillMaxWidth())
         if (failed) Note(R.string.step_still_failed)
@@ -150,7 +145,8 @@ private fun Steps() = Page(stringResource(R.string.app_name)) {
     }
     Panel(stringResource(R.string.step_icons)) {
         Note(R.string.step_icons_about)
-        SecondaryButton(stringResource(R.string.step_icons_open), ::openThemePark, Modifier.fillMaxWidth())
+        SecondaryButton(stringResource(R.string.step_icons_open), context::openThemePark, Modifier.fillMaxWidth())
+        Note(R.string.step_icons_colour)
     }
     Panel(stringResource(R.string.step_wallpaper)) {
         Note(R.string.step_wallpaper_about)
@@ -340,7 +336,7 @@ private fun BoxScope.SpotOver(photo: Photo, size: Pair<Int, Int>, onMove: (Float
 
 /** A slider in steps of five percent. */
 @Composable
-private fun Percent(title: Int, value: Float, range: IntRange, onChange: (Float) -> Unit) {
+internal fun Percent(title: Int, value: Float, range: IntRange, onChange: (Float) -> Unit) {
     val steps = (value * 20).roundToInt()
     Rail(stringResource(title), steps, range, stringResource(R.string.look_percent, steps * 5)) { onChange(it / 20f) }
 }
@@ -400,6 +396,10 @@ private fun Swatch(title: Int, colour: Color) {
     }
 }
 
+internal fun Context.openThemePark() = open(
+    packageManager.getLaunchIntentForPackage(THEME_PARK), Intent(Intent.ACTION_VIEW, Uri.parse("samsungapps://ProductDetail/$THEME_PARK")),
+)
+
 /** Opens the first of [ways] that this phone knows. */
 internal fun Context.open(vararg ways: Intent?) {
     for (way in ways) {
@@ -445,8 +445,11 @@ private fun Context.savePicture(name: String, picture: Bitmap): Boolean {
 
 // The icons ----------------------------------------------------------------------------------------------------------
 
-/** An app on this phone. [icon] is its picture in this pack, or 0. */
-class Installed(val name: String, val component: String, val icon: Int)
+/**
+ * An app on this phone. [icon] is its picture in this pack, or 0, and [glyph] the name of its lines. With [days] in front
+ * of the day of the month it is the name of the lines for that day.
+ */
+class Installed(val name: String, val component: String, val icon: Int, val glyph: String? = null, val days: String? = null)
 
 @Composable
 private fun IconPage() = Page(stringResource(R.string.tab_icons), widest = 760.dp) {
@@ -458,6 +461,10 @@ private fun IconPage() = Page(stringResource(R.string.tab_icons), widest = 760.d
         return@Page
     }
     val (drawn, missing) = all.partition { it.icon != 0 }
+    Panel(stringResource(R.string.colours_title)) {
+        Note(R.string.colours_about)
+        ColourChoice(drawn)
+    }
     Panel(stringResource(R.string.icons_count, drawn.size, all.size)) {
         FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(14.dp)) {
             drawn.forEach {
@@ -488,15 +495,17 @@ private fun Context.installed(): List<Installed> {
     val apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
     val wanted = apps.associateBy { "ComponentInfo{${it.activityInfo.packageName}/${it.activityInfo.name}}" }
     val icons = HashMap<String, String>()
+    val days = HashMap<String, String>()
     resources.getXml(R.xml.appfilter).use { xml ->
         while (xml.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-            if (xml.eventType != org.xmlpull.v1.XmlPullParser.START_TAG || xml.name != "item") continue
+            if (xml.eventType != org.xmlpull.v1.XmlPullParser.START_TAG || xml.name !in listOf("item", "calendar")) continue
             val component = xml.getAttributeValue(null, "component")
-            if (component in wanted) icons[component] = xml.getAttributeValue(null, "drawable")
+            if (component !in wanted) continue
+            if (xml.name == "item") icons[component] = xml.getAttributeValue(null, "drawable") else days[component] = xml.getAttributeValue(null, "prefix")
         }
     }
     return wanted.map { (component, app) ->
         val icon = icons[component]?.let { resources.getIdentifier(it, "drawable", packageName) } ?: 0
-        Installed(app.loadLabel(packageManager).toString(), component.removeSurrounding("ComponentInfo{", "}"), icon)
+        Installed(app.loadLabel(packageManager).toString(), component.removeSurrounding("ComponentInfo{", "}"), icon, icons[component]?.removePrefix("fold_"), days[component]?.removePrefix("fold_"))
     }.sortedBy { it.name.lowercase() }
 }

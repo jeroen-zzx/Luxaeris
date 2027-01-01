@@ -6,6 +6,8 @@
 
     <!-- To put a picture on the home or the lock screen. Android gives this without asking. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- To install the icon pack with your own choice of colours, which this app makes itself. Android asks each time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- To see for which apps on the phone an icon is still missing, and to open Theme Park. -->
     <queries>
@@ -13,6 +15,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <package android:name="io.github.jeroenzzx.luxaeris.icons" />
         <package android:name="io.github.jeroenzzx.fotoslide" />
         <package android:name="io.github.jeroenzzx.fotoslide.debug" />
         <package android:name="io.github.jeroenzzx.salustua" />
