@@ -4,7 +4,7 @@
 
 ![Two dozen icons of thin bronze lines on dark glass](docs/images/icons.png)
 
-- **11,512 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
+- **11,513 icons** with straight ends and sharp corners. Apps without one can be listed in the app and shared.
 - **Colours without codes**: the app makes a photo in the right colours, from which Theme Park makes the theme.
 - **Your own photo** under the light: a band of light slides over it as you tilt the phone. Or turn the contours in it into bronze lines, along which the light runs: everywhere, on
   the person in it or around one spot, with the photo itself as sharp or as soft as you like. It stays inside the app.
