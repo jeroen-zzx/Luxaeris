@@ -27,6 +27,8 @@ OWN = {
     "own_fotoslide": ["M80 74H158A12 12 0 0 1 170 86V146A12 12 0 0 1 158 158H80A12 12 0 0 1 68 146V86A12 12 0 0 1 80 74Z",
                       "M124 62V50H22V130H44", "M70 146L98 112 118 134 130 122 166 152", "M138 98A6 6 0 1 0 150 98A6 6 0 1 0 138 98Z"],
     "own_libratua": ["M96 36V156", "M64 156H128", "M36 52H156", "M49 54L24 112H74L49 54", "M143 54L118 112H168L143 54"],
+    "own_miraeris": ["M34 156V40L96 100L158 40V156", "M96 100V124", "M80 140A16 16 0 1 0 112 140A16 16 0 1 0 80 140Z"],
+    "own_lectaeris": ["M96 54L22 34V142L96 162L170 142V34Z", "M96 54V162"],
     "own_luxaeris": ["M40 22C40 90 152 102 152 170", "M72 22C78 72 170 92 170 146"],
     "own_calendar": ["M42 38H150A16 16 0 0 1 166 54V150A16 16 0 0 1 150 166H42A16 16 0 0 1 26 150V54A16 16 0 0 1 42 38Z",
                      "M26 78H166", "M62 22V52", "M130 22V52", "M96 100V142", "M75 121H117"],
@@ -65,6 +67,7 @@ OWN = {
 OWN_APPS = [
     ("io.github.jeroenzzx.salustua", "own_salustua"), ("io.github.jeroenzzx.fotoslide", "own_fotoslide"),
     ("io.github.jeroenzzx.luxaeris", "own_luxaeris"), ("io.github.jeroenzzx.libratua", "own_libratua"),
+    ("io.github.jeroenzzx.miraeris", "own_miraeris"), ("io.github.jeroenzzx.lectaeris", "own_lectaeris"),
 ]
 
 MORE_APPS = dict(line.split() for line in """

@@ -7476,6 +7476,7 @@
 <item drawable="fold_own_keep" />
 <item drawable="fold_own_kiosk" />
 <item drawable="fold_own_leaf" />
+<item drawable="fold_own_lectaeris" />
 <item drawable="fold_own_letters_123" />
 <item drawable="fold_own_letters_2000" />
 <item drawable="fold_own_letters_50" />
@@ -7531,6 +7532,7 @@
 <item drawable="fold_own_luxaeris" />
 <item drawable="fold_own_magazines" />
 <item drawable="fold_own_mijn_zorg" />
+<item drawable="fold_own_miraeris" />
 <item drawable="fold_own_mountain" />
 <item drawable="fold_own_multitankcard" />
 <item drawable="fold_own_mywhoosh" />
