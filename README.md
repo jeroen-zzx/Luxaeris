@@ -12,7 +12,7 @@
   by itself, on the phone, without internet.
 - **The night as you like it**: dimmed, candlelight, black and white, only the bronze, almost dark or black. From sunset to
   sunrise, or between hours you set.
-- **One look**: what you change under Graphics also changes in FotoSlide, Salustua and Libratua, unless you switch that off.
+- **One look**: what you change under Graphics also changes in FotoSlide, Salustua, Libratua and Lectaeris, unless you switch that off.
 - **The own colours of each app**, if you like, as light through the glass: from one or more corners, from the centre, as a
   sheen, along the edge or in the bronze, as strong as you want, in all colours or only the main one. Luxaeris then makes a
   second icon pack on the phone itself, for the apps that are on it.
